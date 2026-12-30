@@ -2,7 +2,7 @@
 
 <html dir="rtl" lang="ar">
 <head>
-<script src="/unem-gate.js"></script>
+<script src="/unem-gate.js?v=52"></script>
 <!-- Developer: Mohamed Dah Agove | Master IG M2 and curriculum enhancements -->
 <meta charset="utf-8"/>
 <meta name="author" content="Mohamed Dah Agove"/>
@@ -20,7 +20,7 @@
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" media="print" onload="this.media='all'"/><noscript><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/></noscript>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- طبقة الرفع الموحّدة: توقيع UNEM للـ PDF + ضغط ذكي + دعم Office والصور -->
-<script src="/legacy/app/01-upload-embedded.js?v=webp-20261127"></script>
+<script src="/legacy/app/01-upload-embedded.js?v=1270eb38ea"></script>
 <!-- مكتبة الرسوم البيانية للإحصائيات -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <!-- كود جوجل أناليتكس كدعم إضافي للمستقبل -->
@@ -31,7 +31,7 @@
       gtag('js', new Date());
       gtag('config', 'G-PDTFN9Y84M');
     </script>
-<link rel="stylesheet" href="/legacy/app/css/01-base-and-layout.css?v=20261127-pdf-preview-2"/>
+<link rel="stylesheet" href="/legacy/app/css/01-base-and-layout.css?v=167a75abeb"/>
 <script id="unem-search-early">try{document.documentElement.classList.add("unem-search-off")}catch(e){}</script>
 <link rel="stylesheet" href="/legacy/app/css/02-favorites-header-home.css?v=aea04db986"/>
 </head>
@@ -94,10 +94,11 @@
 <div class="section-box" id="main-menu">
 <section class="home-welcome" id="home-welcome" aria-live="polite">
 <div class="hw-glow" aria-hidden="true"></div>
-<div class="hw-hi"><span class="hw-emoji" id="hw-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11.2V16c0 1.3 2.7 3 6 3s6-1.7 6-3v-4.8"/><path d="M22 9v6"/></svg></span><div class="hw-text"><span class="hw-kicker" id="hw-kicker"></span><b id="hw-line">مرحباً بك في منصة UNEM ISCAE</b><div class="hw-chips" id="hw-chips"></div><small id="hw-sub"></small></div></div>
+<div class="hw-hi"><span class="hw-emoji" id="hw-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11.2V16c0 1.3 2.7 3 6 3s6-1.7 6-3v-4.8"/><path d="M22 9v6"/></svg></span><div class="hw-text"><span class="hw-kicker" id="hw-kicker"></span><b id="hw-line">مرحباً بك في منصة UNEM ISCAE</b><div class="hw-chips" id="hw-chips"></div><small id="hw-sub"></small>
+<a class="hw-chip" id="student-link" href="/login" style="margin-top:6px;text-decoration:none"><i aria-hidden="true" class="fas fa-user-graduate"></i><span id="student-link-text">تسجيل الدخول</span></a></div></div>
 <div class="hw-stats" id="hw-stats" style="display:none"><div class="hw-visits" id="hw-visits" style="display:none" title="إجمالي زوار المنصة"><i class="fas fa-users" aria-hidden="true"></i><div><b id="hw-visits-n">0</b><small id="hw-visits-l">إجمالي زوار المنصة</small></div></div><div class="hw-visits" id="hw-regs" style="display:none" title="عدد المسجّلين في المنصة"><i class="fas fa-user-check" aria-hidden="true"></i><div><b id="hw-regs-n">0</b><small id="hw-regs-l">عدد المسجّلين في المنصة</small></div></div></div>
 </section>
-<a class="membership-top-cta" id="membership-top-cta" href="/membership"><span class="membership-top-icon"><i class="fas fa-id-card"></i></span><span><b data-i18n="membership_cta_title">الانتساب السنوي</b><small data-i18n="membership_cta_desc">تحقق من حالتك وأكمل بيانات بطاقة الانتساب</small></span><i class="fas fa-chevron-left"></i></a>
+<a class="membership-top-cta is-hidden" hidden id="membership-top-cta" href="/membership"><span class="membership-top-icon"><i class="fas fa-id-card"></i></span><span><b data-i18n="membership_cta_title">الانتساب السنوي</b><small data-i18n="membership_cta_desc">تحقق من حالتك وأكمل بيانات بطاقة الانتساب</small></span><i class="fas fa-chevron-left"></i></a>
 <button type="button" class="fav-home-bar" id="fav-home-bar" onclick="openFavorites()" aria-label="المفضلة">
 <span class="fav-bar-icon"><i class="fas fa-heart"></i></span>
 <span class="fav-bar-text"><b data-i18n="card_favorites">المفضلة</b><small data-i18n="card_favorites_desc">ملخصاتك وأرشيفك وجداولك المحفوظة في مكان واحد</small></span>
@@ -368,7 +369,7 @@
 <button class="admin-dash-card admin-schedules-card" data-dash-key="schedules" onclick="openSchedulesAdmin()"><b>📅 الجداول الدراسية</b><span>رفع وتحديث وإدارة الجداول الدراسية</span></button>
 <button class="admin-dash-card" data-dash-key="platform-settings" onclick="adminDashOpen('platform-settings')"><b>⚙️ إعدادات المنصة</b><span>إدارة الإعدادات العامة الممنوحة لك</span></button>
 <button class="admin-dash-card" data-dash-key="file-order" onclick="adminDashOpen('file-order')"><b>↕️ ترتيب ملفات المواد</b><span>إعادة ترتيب الملفات من قوائم المواد</span></button>
-<button class="admin-dash-card" data-dash-key="community" onclick="window.location.href='/community'"><b>💬 إشراف المجتمع</b><span>الدخول إلى المجتمع كمشرف: حذف المحتوى ومراجعة البلاغات</span></button><button class="admin-dash-card" data-dash-key="membership" onclick="window.location.href='/membership-admin'"><b>🪪 إدارة الانتساب السنوي</b><span>جدولة زر المجتمع وإظهار بطاقات الانتساب ورفع أرقام التسجيل</span></button>
+<button class="admin-dash-card" data-dash-key="community" onclick="window.location.href='/community'"><b>💬 إشراف المجتمع</b><span>الدخول إلى المجتمع كمشرف: حذف المحتوى ومراجعة البلاغات</span></button><button class="admin-dash-card" data-dash-key="membership" onclick="window.location.href='/membership-admin'"><b>🪪 إدارة الانتساب والمجتمع</b><span>جدولة زر المجتمع وإظهار بطاقات الانتساب ورفع أرقام التسجيل</span></button>
 </div>
 <div id="admin-dashboard-page" style="display:none;padding:22px;">
 <button class="back-btn" onclick="adminDashHome()" style="margin-bottom:15px">← لوحة التحكم</button>
@@ -858,9 +859,9 @@
 <script src="/legacy/app/03-main-03-functions.js?v=dc5a42a5ea"></script>
 <script src="/legacy/app/03-main-04-functions.js?v=0acceb81df"></script>
 <script src="/legacy/app/03-main-05-functions.js?v=eca53c6905"></script>
-<script src="/legacy/app/03-main-06-functions.js?v=20261127-preview-1"></script>
-<script src="/legacy/app/03-main-07-functions.js?v=20261127-pdf-preview-2"></script>
-<script src="/legacy/app/03-main-08-init.js?v=20261127-preview-1"></script>
+<script src="/legacy/app/03-main-06-functions.js?v=7eac4dad50"></script>
+<script src="/legacy/app/03-main-07-functions.js?v=5d236a86ab"></script>
+<script src="/legacy/app/03-main-08-init.js?v=286b4dba52"></script>
 <script src="/legacy/app/04-welcome-splash.js?v=a0a36c6be6"></script>
 <!-- نظام Service Worker -->
 <script src="/legacy/app/05-service-worker-register.js?v=f1f4d3501f"></script>
@@ -887,11 +888,11 @@
 <script id="mda-layer-js" src="/legacy/app/11-mda-layer.js?v=6b19006e3e"></script>
 <script id="unem-favorites" src="/legacy/app/12-favorites.js?v=471b260979"></script>
 <script id="unem-search-visibility" src="/legacy/app/13-search-visibility.js?v=e42ff26244"></script>
-<style id="membership-top-cta-style">.membership-top-cta{display:flex;align-items:center;gap:9px;margin:10px 0;padding:10px 12px;border-radius:17px;text-decoration:none;color:#0b3d26;background:linear-gradient(135deg,#f0fdf4,#fffdf4);border:2px solid #f5c400;box-shadow:0 10px 24px rgba(15,81,50,.12);transition:transform .2s,box-shadow .2s}.membership-top-cta:hover{transform:translateY(-2px);box-shadow:0 15px 30px rgba(15,81,50,.18)}.membership-top-cta span:nth-child(2){flex:1}.membership-top-cta b,.membership-top-cta small{display:block}.membership-top-cta b{font-size:.94rem}.membership-top-cta small{margin-top:2px;color:#64748b;font-size:.74rem}.membership-top-icon{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#15803d;color:#fff;font-size:1rem}.membership-top-cta>i{color:#15803d}.membership-top-cta.is-hidden{display:none!important}</style>
-<script id="membership-top-cta-loader">(function(){var U='https://cbaswqaufawdsvadizyi.supabase.co',K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNiYXN3cWF1ZmF3ZHN2YWRpenlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc4Mzg1MTQsImV4cCI6MjA5MzQxNDUxNH0.tv-u05JTkUFFkdYgR4gUyRb0TZKtDEwEwRQLRQSljHU';function go(){var c=document.getElementById('membership-top-cta');if(!c)return;fetch(U+'/rest/v1/rpc/membership_visibility',{method:'POST',headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K},body:'{}'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(d&&d.visible===false)c.classList.add('is-hidden')}).catch(function(){/* keep visible until the control endpoint is available */})}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})();</script>
+<style id="membership-top-cta-style">.membership-top-cta{display:flex;align-items:center;gap:9px;margin:10px 0;padding:10px 12px;border-radius:17px;text-decoration:none;color:#0b3d26;background:linear-gradient(135deg,#f0fdf4,#fffdf4);border:2px solid #f5c400;box-shadow:0 10px 24px rgba(15,81,50,.12);transition:transform .2s,box-shadow .2s}.membership-top-cta:hover{transform:translateY(-2px);box-shadow:0 15px 30px rgba(15,81,50,.18)}.membership-top-cta span:nth-child(2){flex:1}.membership-top-cta b,.membership-top-cta small{display:block}.membership-top-cta b{font-size:.94rem}.membership-top-cta small{margin-top:2px;color:#64748b;font-size:.74rem}.membership-top-icon{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#15803d;color:#fff;font-size:1rem}.membership-top-cta>i{color:#15803d}.membership-top-cta[hidden],.membership-top-cta.is-hidden{display:none!important}</style>
+
 <style id="community-schedule-guard">.community-card:not(.community-scheduled-on){display:none!important}body #main-menu>.semesters-grid>.semester-card.wide-card.community-card:not(.community-scheduled-on){display:none!important}</style>
 <script id="community-schedule-loader">(function(){var U='https://cbaswqaufawdsvadizyi.supabase.co',K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNiYXN3cWF1ZmF3ZHN2YWRpenlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc4Mzg1MTQsImV4cCI6MjA5MzQxNDUxNH0.tv-u05JTkUFFkdYgR4gUyRb0TZKtDEwEwRQLRQSljHU',timer=null,poll=null,offset=0;function cards(){return Array.prototype.slice.call(document.querySelectorAll('.community-card'))}function setVisible(on){cards().forEach(function(c){c.classList.toggle('community-scheduled-on',on);c.hidden=!on;if(on){c.removeAttribute('aria-hidden');c.removeAttribute('inert')}else{c.setAttribute('aria-hidden','true');c.setAttribute('inert','')}})}function clearTimer(){if(timer){clearTimeout(timer);timer=null}}async function refresh(){if(!cards().length)return;var started=Date.now();try{var r=await fetch(U+'/rest/v1/rpc/community_visibility',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K},body:JSON.stringify({p_year:null})});if(!r.ok)throw Error('visibility unavailable');var d=await r.json(),serverNow=Date.parse(d&&d.server_now);offset=Number.isFinite(serverNow)?serverNow-((started+Date.now())/2):0;var hideAt=d&&d.hide_at?Date.parse(d.hide_at):NaN,now=Number.isFinite(serverNow)?serverNow:Date.now()+offset,active=!!(d&&d.visible===true&&(!Number.isFinite(hideAt)||now<hideAt));setVisible(active);clearTimer();if(active&&Number.isFinite(hideAt))timer=setTimeout(refresh,Math.max(0,hideAt-(Date.now()+offset)+80))}catch(e){clearTimer();setVisible(false)}}function start(){setVisible(false);refresh();poll=setInterval(refresh,20000);document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});window.addEventListener('pageshow',refresh)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start()})();</script>
-<script id="unem-header-menu" src="/legacy/app/14-header-menu.js?v=29e50ced64"></script>
+<script id="unem-header-menu" src="/legacy/app/14-header-menu.js?v=3252885758"></script>
 <script id="unem-file-reliability" src="/legacy/app/15-file-reliability.js?v=b755f60fc2"></script>
 <script id="unem-push-selfheal" src="/legacy/app/16-push-selfheal.js?v=c6da16e15c"></script>
 <script id="unem-students-admin" src="/legacy/app/17-students-admin.js?v=776c70b238"></script>
@@ -910,7 +911,12 @@ html:not([data-push-prompt="on"]) #push-onboarding-modal{display:none!important}
 </style>
 <script id="unem-prompts-guard">
 (function(){
-  var shared=null;
+  var shared=null, statsRequest=null;
+  // Counters and onboarding use the same public snapshot at startup.
+  window.unemReadStats=function(){
+    if(!statsRequest) statsRequest=Promise.resolve(supabaseClient.rpc('get_public_platform_stats')).finally(function(){statsRequest=null});
+    return statsRequest;
+  };
   function fetchFlags(){
     return new Promise(function(resolve){
       var HIDDEN={install:false,push:false,reset:0},tries=0,finished=false;
@@ -918,7 +924,7 @@ html:not([data-push-prompt="on"]) #push-onboarding-modal{display:none!important}
       setTimeout(function(){ done(HIDDEN); },10000);
       (function go(){
         if(typeof supabaseClient==='undefined'||!supabaseClient){ if(++tries<40) return setTimeout(go,250); return done(HIDDEN); }
-        supabaseClient.rpc('get_public_platform_stats').then(function(r){
+        window.unemReadStats().then(function(r){
           var d=r&&r.data; if(typeof d==='string'){ try{ d=JSON.parse(d); }catch(e){} } if(Array.isArray(d)) d=d[0];
           if(!d||(r&&r.error)) return done(HIDDEN);
           done({install:d.show_install_prompt===true,push:d.show_push_prompt===true,reset:Number(d.prompts_reset_at)||0});
@@ -968,7 +974,7 @@ html:not([data-push-prompt="on"]) #push-onboarding-modal{display:none!important}
   #main-menu>.home-welcome .hw-stats .hw-visits{flex:1 1 0!important;width:auto!important;min-width:0}
 }
 </style>
-<script id="home-welcome-script" src="/legacy/app/18-home-welcome.js?v=20261127-smart-upload-2"></script>
+<script id="home-welcome-script" src="/legacy/app/18-home-welcome.js?v=7a10cfa462"></script>
 <div id="upload-preview-overlay" class="upload-preview-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="upload-preview-title">
   <section class="upload-preview-dialog">
     <header class="upload-preview-header"><h2 id="upload-preview-title">معاينة الملف</h2><button type="button" id="upload-preview-close" aria-label="إغلاق المعاينة">إغلاق</button></header>

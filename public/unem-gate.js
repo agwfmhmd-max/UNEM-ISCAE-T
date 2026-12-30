@@ -23,6 +23,37 @@
   var IS_COMMUNITY =
     /^\/community\/?$/.test(location.pathname) || /\/community\.html$/.test(location.pathname);
 
+  var IS_LOGIN = /^\/login\/?$/.test(location.pathname);
+  var IS_SPACE = /^\/student\/?$/.test(location.pathname);
+  var K_GUEST = "unem_guest";
+  function tab(key, value) {
+    try {
+      if (value === undefined) return sessionStorage.getItem(key);
+      if (value === null) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, value);
+    } catch (_) {}
+    return null;
+  }
+  function rememberPage() {
+    tab("unem_return", location.pathname + location.search + location.hash);
+  }
+  function enter(guest) {
+    leaving = true;
+    clearInterval(pollTimer);
+    clearInterval(reportTimer);
+    var next = tab("unem_return") || "/";
+    tab("unem_return", null);
+    tab("unem_welcome_seen", "1");
+    // Keep notification links inside the platform. Never accept arbitrary redirects.
+    var target = new URL("/", location.origin);
+    try {
+      var url = new URL(next, location.origin);
+      if (url.origin === location.origin && /^\/(resultats|emplois|moyenne|community|membership|student)?\/?$/.test(url.pathname)
+          && !(guest && /^\/(community|student|membership)/.test(url.pathname))) target = url;
+    } catch (_) {}
+    location.replace(target.href);
+  }
+
   function ls(k, v) {
     try {
       if (v === undefined) return localStorage.getItem(k);
@@ -35,9 +66,12 @@
     try {
       if (crypto.randomUUID) return crypto.randomUUID();
     } catch (e) {}
-    var s = "";
-    for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
-    return s;
+    var bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    return Array.from(bytes, function (b, i) {
+      return ([4,6,8,10].includes(i) ? "-" : "") + b.toString(16).padStart(2, "0");
+    }).join("");
   }
   function token() {
     var t = ls(K_TOKEN);
@@ -53,6 +87,7 @@
 
   var T = {
     ar: {
+      guest: "المتابعة كضيف",
       title: "تسجيل الدخول إلى المنصة",
       sub: "أدخل اسمك الكامل بالفرنسية ورقم تسجيلك. إذا لم يكن حسابك موجوداً، أنشئ حساباً جديداً.",
       name: "الاسم الكامل (بالفرنسية)",
@@ -67,15 +102,14 @@
       createGo: "إنشاء حساب",
       createTitle: "إنشاء حساب طالب",
       createIntro:
-        "لم نعثر على حساب بهذا الرقم. أدخل بياناتك لإنشاء حساب على المنصة. طلب الانتساب للبطاقة منفصل، وقد يحتاج مراجعة المشرف إذا لم يكن رقمك في اللائحة الرسمية.",
+        "لم نعثر على حساب بهذا الرقم. أدخل بياناتك لإنشاء حساب على المنصة.",
       backLogin: "العودة لتسجيل الدخول",
       checking: "جاري التحقق...",
       note: "يمكن استخدام حسابك على هاتف واحد وحاسوب واحد في الوقت نفسه.",
-      staff: "دخول المشرفين",
       lang: "Français",
       pendingT: "طلبك قيد المراجعة",
       pendingD:
-        "حساب الطالب نفسه ما زال قيد مراجعة المشرف. بعد اعتماد الحساب يمكنك فتح صفحة الانتساب وتقديم طلب البطاقة؛ فمراجعة الحساب والانتساب مرحلتان منفصلتان.",
+        "حسابك قيد المراجعة. يمكنك تسجيل الدخول بعد اعتماد المشرف له.",
       check: "تحقق الآن",
       other: "استخدام حساب آخر",
       waiting: "بانتظار موافقة المشرف...",
@@ -127,6 +161,7 @@
       back: "مرحباً",
     },
     fr: {
+      guest: "Continuer en tant qu’invité",
       title: "Connexion à la plateforme",
       sub: "Saisissez votre nom complet en français et votre numéro d’inscription. Si votre compte n’existe pas, créez-le.",
       name: "Nom complet (en français)",
@@ -141,15 +176,14 @@
       createGo: "Créer un compte",
       createTitle: "Créer un compte étudiant",
       createIntro:
-        "Aucun compte n’a été trouvé pour ce numéro. Saisissez vos informations pour créer un compte sur la plateforme. La demande d’adhésion à la carte est distincte et peut nécessiter l’examen de l’administrateur si votre numéro ne figure pas sur la liste officielle.",
+        "Aucun compte n’a été trouvé pour ce numéro. Saisissez vos informations pour créer votre compte.",
       backLogin: "Retour à la connexion",
       checking: "Vérification...",
       note: "Votre compte peut être utilisé sur un téléphone et un ordinateur à la fois.",
-      staff: "Espace administrateur",
       lang: "العربية",
       pendingT: "Votre demande est en cours d’examen",
       pendingD:
-        "Votre compte étudiant est encore en cours d’examen par l’administrateur. Après son approbation, vous pourrez ouvrir la page d’adhésion et demander la carte ; l’approbation du compte et celle de l’adhésion sont deux étapes distinctes.",
+        "Votre compte est en cours de vérification. Vous pourrez vous connecter après validation.",
       check: "Vérifier maintenant",
       other: "Utiliser un autre compte",
       waiting: "En attente de l’approbation de l’administrateur...",
@@ -230,7 +264,7 @@
     var id;
     try {
       id = ls("unem_student_session_id");
-      if (!id) {
+      if (!id || !/^[a-f0-9-]{36}$/i.test(id)) {
         id = uuid();
         ls("unem_student_session_id", id);
       }
@@ -258,6 +292,8 @@
       args.device_type = deviceType();
     }
     return fetch(SB_URL + "/rest/v1/rpc/student_gate", {
+      cache: "no-store",
+      signal: typeof window.AbortSignal?.timeout === "function" ? AbortSignal.timeout(10000) : undefined,
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -294,26 +330,27 @@
   function cached() {
     try {
       var s = JSON.parse(ls(K_STUDENT) || "null");
-      return s && s.status === "approved" && s.name ? s : null;
+      return s && s.status === "approved" && s.name && s.reg && ls(K_TOKEN) && !ls("unem_signed_out") ? s : null;
     } catch (e) {
       return null;
     }
   }
-  function evictBannedStudent() {
-    // لا نحذف K_TOKEN: إبقاؤه ضرورّي حتى لا يحصل الجهاز المحظور على بصمة جديدة.
+  function forget() {
+    // Keep the token, including on banned devices.
     ls(K_STUDENT, null);
     ls("unem_student_avatar", null);
     window.UNEM_STUDENT = null;
     passed = false;
     clearInterval(pollTimer);
-    try { window.dispatchEvent(new CustomEvent("unem:student", { detail: null, reason: "device_banned" })); } catch (e) {}
+    clearInterval(reportTimer);
+    window.dispatchEvent(new CustomEvent("unem:student", { detail: null }));
+  }
+  function evictBannedStudent() {
+    forget();
     state = "form";
     lastMsg = t("device_banned");
-    if (IS_COMMUNITY) render();
-    else if (root && root.parentNode) { root.parentNode.removeChild(root); root = null; }
-  }
-  function staffOk() {
-    return !!ls(K_STAFF);
+    if (IS_LOGIN) render();
+    else location.replace("/login");
   }
 
   var root = null,
@@ -365,13 +402,16 @@
     if (!root) {
       root = document.createElement("div");
       root.id = "unem-gate";
-      root.setAttribute("role", "dialog");
-      root.setAttribute("aria-modal", "true");
+      root.setAttribute("role", "main");
+      root.setAttribute("aria-labelledby", "ug-title");
       document.documentElement.appendChild(root);
     }
     root.className = ls("unem_theme") === "dark" ? "dk" : "";
     root.dir = lang() === "ar" ? "rtl" : "ltr";
     root.lang = lang();
+    document.documentElement.lang = root.lang;
+    document.documentElement.dir = root.dir;
+    document.title = t("title") + " | UNEM ISCAE";
     return root;
   }
   function esc(s) {
@@ -382,8 +422,8 @@
 
   function head(titleKey, subKey) {
     return (
-      '<img class="g-logo" src="/icon-192.png" alt="UNEM ISCAE" onerror="this.style.display=\'none\'">' +
-      "<h2>" +
+      '<img class="g-logo" src="/legacy/app/img/unem-logo-192.png" alt="UNEM ISCAE" onerror="this.style.display=\'none\'">' +
+      '<h2 id="ug-title">' +
       esc(t(titleKey)) +
       "</h2>" +
       (subKey ? '<p class="s">' + esc(t(subKey)) + "</p>" : "")
@@ -391,13 +431,10 @@
   }
   function topBar() {
     return (
+      '<button type="button" class="g-btn alt" id="ug-guest">' + esc(t("guest")) + '</button>' +
       '<div class="g-top"><button type="button" class="g-link" id="ug-lang">' +
       esc(t("lang")) +
-      "</button>" +
-      (IS_APP
-        ? '<button type="button" class="g-link" id="ug-staff">' + esc(t("staff")) + "</button>"
-        : "<span></span>") +
-      "</div>"
+      "</button></div>"
     );
   }
   function bindTop() {
@@ -411,15 +448,12 @@
         } catch (e) {}
         render();
       };
-    var s = document.getElementById("ug-staff");
-    if (s)
-      s.onclick = function () {
-        var o = document.getElementById("admin-login-overlay");
-        if (o) {
-          o.classList.remove("hidden");
-          o.style.zIndex = "2147483600";
-        }
-      };
+    document.getElementById("ug-guest").onclick = function () {
+      if (busy) return;
+      if (cached()) { forget(); ls("unem_signed_out","1"); }
+      tab(K_GUEST, "1");
+      enter(true);
+    };
   }
 
   function render() {
@@ -512,7 +546,7 @@
             .join("") +
           "</select>"
         : "") +
-      '<div class="g-err" id="ug-err" style="display:' +
+      '<div role="alert" class="g-err" id="ug-err" style="display:' +
       (lastMsg ? "block" : "none") +
       '">' +
       esc(lastMsg) +
@@ -649,7 +683,7 @@
     var ov = document.createElement("div");
     ov.id = "ug-report-dlg";
     ov.setAttribute("dir", rtl ? "rtl" : "ltr");
-    ov.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:14px;font-family:inherit";
+    ov.style.cssText = "position:fixed;inset:0;z-index:2147483200;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:14px;font-family:inherit";
     ov.innerHTML =
       '<div style="width:100%;max-width:460px;max-height:92vh;overflow:auto;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.45)">' +
       '<b style="display:block;font-size:1.02rem;margin-bottom:8px">' + esc(t("reportDevice")) + "</b>" +
@@ -664,7 +698,7 @@
       '<button type="button" id="ug-rp-send" style="flex:1;padding:10px;border:0;border-radius:10px;background:#b91c1c;color:#fff;font:inherit;font-weight:700;cursor:pointer">' + esc(t("reportSend")) + "</button>" +
       '<button type="button" id="ug-rp-cancel" style="padding:10px 14px;border:0;border-radius:10px;background:#e2e8f0;color:#0f172a;font:inherit;font-weight:700;cursor:pointer">' + esc(t("reportCancel")) + "</button>" +
       "</div></div>";
-    document.body.appendChild(ov);
+    document.documentElement.appendChild(ov);
     var image = null, working = false;
     var fileEl = document.getElementById("ug-rp-file"), prev = document.getElementById("ug-rp-prev"), errEl = document.getElementById("ug-rp-err");
     function err(k) { errEl.textContent = k ? t(k) : ""; errEl.style.display = k ? "block" : "none"; }
@@ -737,6 +771,7 @@
       ls("unem_student_level_spec", spec);
     }
     busy = true;
+    document.querySelectorAll("#ug-guest,#ug-back,#ug-lang").forEach(function (b) { b.disabled = true; });
     showErr("");
     var button = document.getElementById("ug-go");
     button.disabled = true;
@@ -849,6 +884,7 @@
     pollTimer = setInterval(poll, 8000);
   }
   function poll() {
+    if (leaving) return;
     if (document.hidden && pollTimer) return;
     rpc("status")
       .then(function (d) {
@@ -856,6 +892,7 @@
           evictBannedStudent();
           return;
         }
+        if (leaving) return;
         if (d && d.status === "approved") {
           clearInterval(pollTimer);
           pass(d, true);
@@ -874,6 +911,9 @@
   /* ---------- نجاح الدخول ---------- */
   function pass(d, first) {
     if (passed && !first) return;
+    if (!d.name || !d.reg) { state = "form"; lastMsg = t("offline"); render(); return; }
+    tab(K_GUEST, null);
+    ls("unem_signed_out", null);
     passed = true;
     clearInterval(pollTimer);
     var s = {
@@ -891,6 +931,7 @@
     try {
       window.dispatchEvent(new CustomEvent("unem:student", { detail: s }));
     } catch (e) {}
+    if (IS_LOGIN) { enter(false); return; }
     if (first) welcome(s, true);
     else welcomeOncePerSession(s);
   }
@@ -1001,70 +1042,105 @@
         window.dispatchEvent(new CustomEvent("unem:staff"));
       } catch (e) {}
     },
-    logout: function (stay) {
-      var done = function () {
-        ls(K_STUDENT, null);
-        window.UNEM_STUDENT = null;
-        passed = false;
+    guest: function () { return !cached() && tab(K_GUEST) === "1"; },
+    login: function () {
+      rememberPage();
+      location.assign("/login");
+    },
+    logout: async function (stay) {
+      if (leaving) return;
+      leaving = true;
+      // Unlink community alerts before releasing the device association.
+      if (!IS_COMMUNITY && navigator.serviceWorker) {
+        try {
+          await Promise.race([unlinkPush(), new Promise(function (resolve) { setTimeout(resolve, 1200); })]);
+        } catch (_) {}
+      }
+      ls("unem_signed_out", "1");
+      tab(K_GUEST, null);
+      forget();
+      try { await rpc("logout"); } catch (_) {}
+      if (stay && IS_LOGIN) {
+        leaving = false;
         state = "form";
         lastMsg = "";
-        if (stay) {
-          render();
-        } else {
-          location.href = "/";
-        }
-      };
-      rpc("logout").then(done, done);
+        window.__unemGateName = window.__unemGateReg = "";
+        render();
+      } else {
+        tab("unem_return", null);
+        location.replace("/login");
+      }
     },
   });
 
-  /* ---------- البدء ---------- */
-  function start() {
-    var c = cached();
-    if (c) {
-      window.UNEM_STUDENT = c;
+  async function unlinkPush() {
+    var registration = await navigator.serviceWorker.getRegistration("/");
+    var sub = registration && registration.pushManager && await registration.pushManager.getSubscription();
+    if (sub) await fetch(SB_URL + "/rest/v1/rpc/community_unlink_push", {
+      method: "POST", cache: "no-store", keepalive: true,
+      headers: { "Content-Type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + SB_KEY },
+      body: JSON.stringify({ p_token: token(), p_endpoint: sub.endpoint }),
+    });
+  }
+  var leaving = false, checking = null, lastCheck = 0;
+  function checkAccount(initial) {
+    if (checking) return checking;
+    var previous = cached();
+    if (!previous || leaving) return Promise.resolve(null);
+    lastCheck = Date.now();
+    // /student verifies the same token on the server before looking up any grades.
+    var request = IS_SPACE && initial ? fetch("/api/student", {
+      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: token(), session: sessionId(), device: deviceType() }),
+      signal: typeof window.AbortSignal?.timeout === "function" ? AbortSignal.timeout(16000) : undefined,
+    }).then(function (r) { if (!r.ok) throw Error("offline"); return r.json(); }) : rpc("status");
+    checking = request.then(function (d) {
+      if (leaving || !cached() || cached().reg !== previous.reg) return null;
+      if (d && d.error === "device_banned") { evictBannedStudent(); return null; }
+      if (!d || (!d.status && !d.error)) throw Error("offline");
+      if (d.status !== "approved" || !d.name || !d.reg) {
+        forget();
+        rememberPage();
+        location.replace("/login");
+        return null;
+      }
+      var changed = ["reg","name","level","spec"].some(function (k) { return previous[k] !== d[k]; });
+      var current = { status: "approved", name: d.name, reg: d.reg, spec: d.spec, level: d.level, ts: Date.now() };
+      window.UNEM_STUDENT = current;
+      if (changed) {
+        ls(K_STUDENT, JSON.stringify(current));
+        if (!initial || previous.reg !== current.reg) { location.reload(); return null; }
+        window.dispatchEvent(new CustomEvent("unem:student", { detail: current }));
+      }
       passed = true;
-      // صفحة المجتمع تعرض الترحيب بالاسم داخل ترويستها، فلا حاجة لشارة عائمة تغطي الأزرار.
-      // تحقق في الخلفية: قد يكون المشرف رفض الحساب أو حذفه
-      rpc("status")
-        .then(function (d) {
-          if (d && d.error === "device_banned") {
-            evictBannedStudent();
-            return;
-          }
-          if (!d || d.error) return;
-          if (d.status === "approved") {
-            c.spec = d.spec;
-            c.level = d.level;
-            c.name = d.name;
-            ls(K_STUDENT, JSON.stringify(c));
-            window.UNEM_STUDENT = c;
-            return;
-          }
-          passed = false;
-          ls(K_STUDENT, null);
-          window.UNEM_STUDENT = null;
-          if (!IS_COMMUNITY) {
-            if (IS_APP) staffWatch();
-            return;
-          }
-          if (d.status === "none") {
-            begin();
-            return;
-          }
-          handle(d);
-        })
-        .catch(function () {
-          /* بدون إنترنت: نبقي الجلسة المحفوظة */
-        });
+      return d;
+    }).catch(function () {
+      // The public pages keep working offline. Never use a stale record for personal queries.
+      return null;
+    }).finally(function () { checking = null; });
+    return checking;
+  }
+  function start() {
+    if (IS_LOGIN) {
+      if (!ls(K_TOKEN) || ls("unem_signed_out")) render();
+      else begin();
       return;
     }
-    if (IS_APP) staffWatch();
-    // الموقع والجداول متاحان للزوار؛ التسجيل مطلوب فقط عند دخول المجتمع.
-    if (!IS_COMMUNITY) return;
-    // المجتمع: الخادم يقرر. إن كان الحساب مشرفاً تستدعي الصفحة UNEM_GATE.staffPass()
-    // فتُزال نافذة الدخول، وإلا يظهر تسجيل الطالب كالمعتاد.
-    begin();
+    if (IS_APP) {
+      staffWatch();
+    }
+    var c = cached();
+    if (!c && ls(K_STUDENT)) forget();
+    if (c) {
+      tab(K_GUEST, null);
+      window.UNEM_STUDENT = c;
+      return checkAccount(true);
+    }
+    if (IS_SPACE || (!api.guest() && !ls(K_STAFF))) {
+      rememberPage();
+      location.replace("/login");
+    }
+    return null;
   }
   function begin() {
     // تحقّق من الحساب المرتبط بالجهاز أولاً، ولا تعرض نموذج التسجيل للمسجّلين.
@@ -1072,7 +1148,8 @@
     render();
     rpc("status")
       .then(function (d) {
-        if (passed) return;
+        if (passed || leaving) return;
+        if (d && d.status !== "approved" && cached()) forget();
         if (d && d.report_status === "banned") {
           state = "form";
           render();
@@ -1091,6 +1168,7 @@
           showReportNoticeOnce({ id: d.report_id, status: d.report_status }, "report_rejected");
           return;
         }
+        if (d && d.error) { state = "form"; return handle(d); }
         if (d && d.status === "approved") pass(d, false);
         else if (d && d.status === "pending") {
           state = "pending";
@@ -1099,21 +1177,13 @@
           state = "form";
           lastMsg = t("rejected");
           render();
-        } else if (staffOk()) {
-          // حساب مشرف معروف على هذا الجهاز: امنح صفحة المجتمع لحظة لتأكيد صلاحية الإشراف
-          // من الخادم قبل عرض نموذج تسجيل الطالب (يمنع الوميض).
-          setTimeout(function () {
-            if (passed || state === "pending") return;
-            state = "form";
-            render();
-          }, 1800);
         } else {
           state = "form";
           render();
         }
       })
       .catch(function (e) {
-        if (passed) return;
+        if (passed || leaving) return;
         state = "form";
         if (isSetupError(e)) lastMsg = t("setup");
         render();
@@ -1121,7 +1191,7 @@
   }
   var sessionEnded = false;
   window.addEventListener("pagehide", function () {
-    if (sessionEnded) return;
+    if (sessionEnded || !passed || !cached() || leaving) return;
     sessionEnded = true;
     try {
       fetch(SB_URL + "/rest/v1/rpc/student_gate", {
@@ -1141,15 +1211,93 @@
     } catch (e) {}
     /* Keep the browser session id stable across tabs on this device. */
   });
-  document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && passed) rpc("status").then(function (d) {
-      if (d && d.error === "device_banned") evictBannedStudent();
-    }).catch(function () {});
+  function refresh() {
+    if (passed && !document.hidden && Date.now() - lastCheck > 15000) checkAccount(false);
+  }
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted && !IS_LOGIN) location.reload();
   });
-  setInterval(function () {
-    if (passed && !document.hidden) rpc("status").then(function (d) {
-      if (d && d.error === "device_banned") evictBannedStudent();
-    }).catch(function () {});
-  }, 60000);
-  start();
+  window.addEventListener("storage", function (e) {
+    if (e.key !== K_STUDENT && e.key !== null) return;
+    if (!e.newValue && !IS_LOGIN && window.UNEM_STUDENT) {
+      window.UNEM_STUDENT = null;
+      location.replace("/login");
+    } else if (e.newValue && (!window.UNEM_STUDENT || cached()?.reg !== window.UNEM_STUDENT.reg)) location.reload();
+  });
+  // Jitter avoids synchronizing thousands of heartbeats after a results announcement.
+  if (!IS_LOGIN) setInterval(refresh, 55000 + Math.random() * 10000);
+  // Hide by default, including old databases with a seeded enabled=true row.
+  var isMembership = /^\/membership\/?$/.test(location.pathname);
+  if (IS_APP || isMembership || IS_COMMUNITY) {
+    var tick, deadline, version = 0;
+    api.membershipVisible = false;
+    function showMembership(visible) {
+      var changed = api.membershipVisible !== visible;
+      api.membershipVisible = visible;
+      var link = document.getElementById("membership-top-cta");
+      if (link) {
+        link.hidden = !visible;
+        link.classList.toggle("is-hidden", !visible);
+      }
+      if (isMembership) document.documentElement.classList.toggle("enrollment-open", visible);
+      if (changed) window.dispatchEvent(new CustomEvent("unem:membership", {detail: visible}));
+    }
+    async function readMembership() {
+      var seq = ++version, controller = new AbortController();
+      var timeout = setTimeout(function () { controller.abort(); }, 6500);
+      var visible = false, delay = 90000 + Math.random() * 30000, closeIn = 0;
+      clearTimeout(tick);
+      try {
+        var r = await fetch(SB_URL + "/rest/v1/rpc/membership_visibility", {
+          method: "POST", credentials: "omit", cache: "no-store", signal: controller.signal,
+          headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" },
+          body: "{}"
+        });
+        var info = r.ok && await r.json();
+        if (info && info.admin_controlled === true && info.enabled === true) {
+          var now = Date.parse(info.server_now);
+          var from = info.show_at == null ? -Infinity : Date.parse(info.show_at);
+          var until = info.hide_at == null ? Infinity : Date.parse(info.hide_at);
+          visible = info.visible === true && now >= from && now < until;
+          if (visible && Number.isFinite(until)) closeIn = until - now;
+          if (from > now) delay = Math.min(delay, from - now + 100);
+        }
+      } catch (_) { /* The rest of the platform stays available. */ }
+      finally { clearTimeout(timeout); }
+      if (seq !== version) return api.membershipVisible;
+      clearTimeout(deadline);
+      showMembership(visible);
+      if (isMembership && !visible) {
+        location.replace("/");
+        return false;
+      }
+      if (closeIn && closeIn <= 2147483647) {
+        deadline = setTimeout(function () {
+          showMembership(false);
+          if (isMembership) location.replace("/");
+        }, closeIn);
+      }
+      if (!document.hidden) tick = setTimeout(readMembership, delay);
+      return visible;
+    }
+    api.membershipReady = readMembership();
+    document.addEventListener("DOMContentLoaded", function () { showMembership(api.membershipVisible); });
+    function refreshMembership() {
+      if (document.hidden) { clearTimeout(tick); return; }
+      readMembership();
+    }
+    window.addEventListener("storage", function (e) {
+      if (e.key === "unem_membership_change") {
+        showMembership(false);
+        refreshMembership();
+      }
+    });
+    window.addEventListener("pageshow", function (e) { if (e.persisted) refreshMembership(); });
+    window.addEventListener("pagehide", function () { ++version; clearTimeout(tick); showMembership(false); });
+    document.addEventListener("visibilitychange", refreshMembership);
+  }
+  api.ready = isMembership
+    ? api.membershipReady.then(function (open) { return open ? start() : null; })
+    : Promise.resolve(start());
 })();

@@ -1,8 +1,8 @@
 
 /* UNEM ISCAE — ترحيب الطالب بالاسم المسجَّل في المجتمع + إجمالي زوار المنصة. Developer: MDA */
 (function(){'use strict';
-var T={ar:{hello:'مرحباً بك في منصة UNEM ISCAE',helloName:'مرحباً بك',kick:'مرحباً بك',welcomeSub:'يسعدنا وجودك معنا — اطّلع على الملخصات والنتائج والجداول والمجتمع.',guestSub:'سجّل في مجتمع الطلاب ليظهر اسمك هنا.',membershipGuestSub:'تحقق من بطاقة انتسابك السنوية من زر الانتساب.',visits:'إجمالي زوار المنصة',regs:'عدد المسجّلين في المنصة'},
-fr:{hello:'Bienvenue sur la plateforme UNEM ISCAE',helloName:'Bienvenue',kick:'Bienvenue',welcomeSub:'Ravis de vous revoir — résumés, résultats, emplois du temps et communauté.',guestSub:'Inscrivez-vous à la communauté pour voir votre nom ici.',membershipGuestSub:'Vérifiez votre carte d’adhésion annuelle depuis le bouton d’adhésion.',visits:'Total des visiteurs de la plateforme',regs:'Étudiants inscrits sur la plateforme'}};
+var T={ar:{hello:'مرحباً بك في منصة UNEM ISCAE',helloName:'مرحباً بك',kick:'مرحباً بك',welcomeSub:'يسعدنا وجودك معنا — اطّلع على الملخصات والنتائج والجداول والمجتمع.',guestSub:'سجّل دخولك إلى المنصة للاطلاع على نتائجك وجدولك.',membershipGuestSub:'تحقق من بطاقة انتسابك السنوية من زر الانتساب.',visits:'إجمالي زوار المنصة',regs:'عدد المسجّلين في المنصة'},
+fr:{hello:'Bienvenue sur la plateforme UNEM ISCAE',helloName:'Bienvenue',kick:'Bienvenue',welcomeSub:'Ravis de vous revoir — résumés, résultats, emplois du temps et communauté.',guestSub:'Connectez-vous pour consulter vos résultats et votre emploi du temps.',membershipGuestSub:'Vérifiez votre carte d’adhésion annuelle depuis le bouton d’adhésion.',visits:'Total des visiteurs de la plateforme',regs:'Étudiants inscrits sur la plateforme'}};
 var visits=null,regs=null,flags={v:true,r:true},reportStatus=null,reportLoading=false;
 function reportNoticeKey(r){return r&&r.id&&r.status?'unem_report_notice:'+String(r.id)+':'+String(r.status):''}
 function reportNoticeSeen(r){var k=reportNoticeKey(r);if(!k)return false;try{return localStorage.getItem(k)==='1'}catch(e){return false}}
@@ -13,7 +13,7 @@ function $(i){return document.getElementById(i)}
 function initials(n){var w=String(n||'').trim().split(/\s+/).filter(Boolean);if(!w.length)return '?';var a=Array.from(w[0])[0]||'',b=w.length>1?(Array.from(w[w.length-1])[0]||''):'';return (a+b).toUpperCase()}
 function avatarFor(st){try{var a=JSON.parse(localStorage.getItem('unem_student_avatar')||'null');if(a&&a.data&&String(a.reg).trim().toLowerCase()===String(st.reg).trim().toLowerCase()&&/^data:image\/(jpeg|png|webp);base64,/.test(a.data))return a.data}catch(e){}return null}
 function guestPromptMode(){var community=Array.prototype.some.call(document.querySelectorAll('.community-card'),function(c){return c.classList.contains('community-scheduled-on')&&!c.hidden&&getComputedStyle(c).display!=='none'&&getComputedStyle(c).visibility!=='hidden'});if(community)return 'community';var membership=$('membership-top-cta');var membershipEnabled=!!(membership&&!membership.classList.contains('is-hidden')&&!membership.hidden&&getComputedStyle(membership).display!=='none'&&getComputedStyle(membership).visibility!=='hidden');return membershipEnabled?'membership':'none'}
-function syncGuestPrompt(sub,t){if(!sub)return;var mode=guestPromptMode();sub.textContent=mode==='membership'?t.membershipGuestSub:t.guestSub;sub.hidden=mode==='none'}
+function syncGuestPrompt(sub,t){if(!sub)return;var mode=guestPromptMode();var label=mode==='membership'?t.membershipGuestSub:t.guestSub;if(sub.textContent!==label)sub.textContent=label;if(sub.hidden!==(mode==='none'))sub.hidden=mode==='none'}
 function isDeviceBanned(d){return !!(d&&(d.code==='device_banned'||d.error==='device_banned'||String(d.message||'').toLowerCase().indexOf('device_banned')>=0))}
 function clearBannedStudent(){
   try{localStorage.removeItem('unem_student');localStorage.removeItem('unem_student_avatar')}catch(e){}
@@ -53,10 +53,16 @@ function syncAvatar(n){
 function fmt(n){try{return Number(n).toLocaleString(lang()==='fr'?'fr-FR':'en-US')}catch(e){return String(n)}}
 function render(){
   var l=lang(),t=T[l],box=$('home-welcome');if(!box)return;
+  var access=$('student-link'), account=student();
+  if(access){
+    access.href=account?'/student':'/login';
+    var label=account?(l==='fr'?'Mon espace étudiant':'فضائي الدراسي'):(l==='fr'?'Se connecter':'تسجيل الدخول');
+    if($('student-link-text').textContent!==label)$('student-link-text').textContent=label;
+  }
   var st=student(),line=$('hw-line'),sub=$('hw-sub'),av=$('hw-avatar'),kick=$('hw-kicker'),chips=$('hw-chips');
   if(!av.__cap)av.__cap=av.innerHTML;
   if(st){
-    line.textContent='';var em=document.createElement('em');em.textContent=st.name;line.appendChild(em);
+    sub.hidden=false;line.textContent='';var em=document.createElement('em');em.textContent=st.name;line.appendChild(em);
     if(kick)kick.textContent=t.kick;sub.textContent=t.welcomeSub;
     av.classList.add('is-student');av.textContent='';
     var photo=avatarFor(st);
@@ -82,8 +88,8 @@ function countTo(key,to){
   var el=$(key==='regs'?'hw-regs-n':'hw-visits-n'),from=0,t0=null,dur=900;if(!el)return;
   function set(x){if(key==='regs')regs=x;else visits=x}
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches){set(to);render();return}
-  function step(ts){if(t0===null)t0=ts;var p=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-p,3);set(Math.round(from+(to-from)*e));render();if(p<1)requestAnimationFrame(step)}
-  requestAnimationFrame(step);
+  function step(ts){if(t0===null)t0=ts;var p=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-p,3);set(Math.round(from+(to-from)*e));if(el)el.textContent=fmt(key==='regs'?regs:visits);if(p<1)requestAnimationFrame(step)}
+  set(from);requestAnimationFrame(step);
 }
 function countUp(to){countTo('visits',to)}
 function applyStats(o){
@@ -108,7 +114,7 @@ function loadVisits(){
   var tries=0;(function go(){
     if(typeof supabaseClient==='undefined'||!supabaseClient){if(++tries<20)return setTimeout(go,500);return}
     var retry=function(){if(++tries<6)setTimeout(go,2500)};
-    supabaseClient.rpc('get_public_platform_stats').then(function(r){
+    (window.unemReadStats?window.unemReadStats():supabaseClient.rpc('get_public_platform_stats')).then(function(r){
       if(r.error||!r.data){legacyVisits(retry);return}
       var d=r.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){}}if(Array.isArray(d))d=d[0];
       if(!d){legacyVisits(retry);return}
@@ -128,10 +134,10 @@ window.unemHomeStatsFlags=function(fv,fr){
 function init(){
   render();loadVisits();syncAvatar();loadReportStatus();
   var promptObserver=new MutationObserver(function(){var st=student(),sub=$('hw-sub');if(!st&&sub)syncGuestPrompt(sub,T[lang()])});
-  promptObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden','style']});
+  document.querySelectorAll('.community-card,#membership-top-cta').forEach(function(el){promptObserver.observe(el,{attributes:true,attributeFilter:['class','hidden','style']})});
   window.addEventListener('unem:student',function(){render();syncAvatar()});
   window.addEventListener('unem:avatar',function(){render()});
-  window.addEventListener('pageshow',function(){render();syncAvatar();loadReportStatus()});
+  window.addEventListener('pageshow',function(e){if(e.persisted){render();syncAvatar();loadReportStatus()}});
   var lastSync=Date.now();
   function softSync(){if(Date.now()-lastSync<15000)return;lastSync=Date.now();syncAvatar()}
   document.addEventListener('visibilitychange',function(){if(!document.hidden)softSync()});

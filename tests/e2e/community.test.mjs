@@ -48,7 +48,7 @@ function api(a,args){window.__calls.push([a,args]);const adm=window.__adm;
 function makeChannel(name){const ch={name,handlers:{},on(t,f,cb){ch.handlers[f.event]=cb;return ch},
   subscribe(cb){window.__ch.current=ch;setTimeout(()=>cb(window.__rtMode==='ok'?'SUBSCRIBED':'CHANNEL_ERROR'),10);return ch},
   send(m){window.__sent.push(m)}};return ch}
-window.supabase={createClient:()=>({rpc:async(fn,p)=>{if(fn==='community_member_suggestions'){window.__mentionLookups.push(p);return {data:[{reg:'I21567',name:ME.name},{reg:'I18002',name:OTHER.name}].filter(x=>x.reg.startsWith(p.p_prefix)),error:null}}if(fn==='community_message_remove_media'){window.__mediaRemoveCalls.push(p);const m=db.msgs.find(x=>String(x.id)===String(p.p_message_id));if(!m||m.author!==ME&&!window.__adm)return {data:null,error:{message:'forbidden'}};if(!m.body){db.msgs.splice(db.msgs.indexOf(m),1);return {data:{removed:true,message_deleted:true},error:null}}Object.assign(m,{media_kind:null,media_path:null,media_mime:null,media_name:null,media_size:null});return {data:{removed:true,message_deleted:false},error:null}}try{return {data:api(p.p_action,p.p_args||{}),error:null}}catch(e){return {data:null,error:{message:e.message}}}},
+window.supabase={createClient:()=>({rpc:async(fn,p)=>{if(fn==='community_member_suggestions'){window.__mentionLookups.push(p);return {data:[{reg:'I21567',name:ME.name},{reg:'I18002',name:OTHER.name}].filter(x=>x.name.startsWith(p.p_prefix)),error:null}}if(fn==='community_remove_message_media'){window.__mediaRemoveCalls.push(p);const m=db.msgs.find(x=>String(x.id)===String(p.p_message_id));if(!m||m.author!==ME&&!window.__adm)return {data:null,error:{message:'forbidden'}};if(!m.body){db.msgs.splice(db.msgs.indexOf(m),1);return {data:{removed:true,message_deleted:true},error:null}}Object.assign(m,{media_kind:null,media_path:null,media_mime:null,media_name:null,media_size:null});return {data:{removed:true,message_deleted:false},error:null}}try{return {data:api(p.p_action,p.p_args||{}),error:null}}catch(e){return {data:null,error:{message:e.message}}}},
   storage:{from:()=>({upload:async(path,file,opts)=>{window.__uploads.push({path,fileName:file.name,opts});return {data:{path},error:null}},remove:async()=>({error:null}),getPublicUrl:path=>({data:{publicUrl:path}})})},
   channel:n=>makeChannel(n),removeChannel:ch=>{window.__ch.removed=(window.__ch.removed||0)+1}})};
 `;
@@ -59,6 +59,7 @@ export default async function run() {
   const pg = await newPage({ viewport: { width: 390, height: 844 } });
   await pg.route('**/*', (r) => {
     const u = r.request().url();
+    if (u.endsWith('/rpc/community_visibility')) return r.fulfill({ json: { visible: true, server_now: new Date().toISOString() } });
     if (u === 'http://localhost/community') return r.fulfill({ status: 200, contentType: 'text/html', body: html });
     if (u.includes('supabase-js') || u.includes('unem-gate')) return r.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
     if (u.startsWith('http://localhost')) return r.fulfill({ status: 200, body: '' });
@@ -103,11 +104,11 @@ export default async function run() {
   await pg.waitForSelector('.li[data-room="general"]');
   await pg.click('.li[data-room="general"]');
   await pg.waitForSelector('.mw');
-  await pg.evaluate(()=>{const i=$('#chIn');i.value='مرحباً @I2156';i.setSelectionRange(i.value.length,i.value.length);i.dispatchEvent(new Event('input',{bubbles:true}))});
+  await pg.evaluate(()=>{const i=$('#chIn');i.value='مرحباً @Moham';i.setSelectionRange(i.value.length,i.value.length);i.dispatchEvent(new Event('input',{bubbles:true}))});
   await pg.waitForSelector('#mentionSuggestions button');
-  s.check('اقتراح @ برقم جزئي يقتصر على الغرفة الحالية', await pg.evaluate(()=>window.__mentionLookups.at(-1)?.p_room==='general'&&window.__mentionLookups.at(-1)?.p_prefix==='I2156'));
+  s.check('اقتراح @ باسم جزئي يقتصر على الغرفة الحالية', await pg.evaluate(()=>window.__mentionLookups.at(-1)?.p_room==='general'&&window.__mentionLookups.at(-1)?.p_prefix==='Moham'));
   await pg.click('#mentionSuggestions button');
-  s.check('اختيار اقتراح الإشارة يكمل رقم التسجيل داخل النص', await pg.$eval('#chIn',e=>e.value==='مرحباً @I21567 '));
+  s.check('اختيار اقتراح الإشارة يكمل الاسم داخل النص', await pg.$eval('#chIn',e=>e.value==='مرحباً @Mohamed Dah Agove '));
   await pg.evaluate(()=>{$('#chIn').value=''});
   // --- قفل الغرفة: التحكم للمشرف فقط وفرض تعطيل الإرسال على بقية الأعضاء
   await pg.evaluate(async () => { window.__adm=true;me.admin=true;await loadRoomState(room); });
