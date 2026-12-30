@@ -267,6 +267,7 @@ function escapeHtml(value){
                 upload:'upload_files',
                 whatsapp:'manage_whatsapp',
                 permissions:'__admin_only__',
+                membership:'manage_cards',
                 analytics:'view_analytics',
                 announcements:'manage_announcements',
                 notifications:'send_notifications',

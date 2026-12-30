@@ -42,6 +42,7 @@ async function pageState(name) {
     const html = legacy('community.html');
     const pg = await newPage({ viewport: { width: 390, height: 844 } });
     await pg.route('**/*', (r) => { const u = r.request().url();
+      if (u.endsWith('/rpc/community_visibility')) return r.fulfill({ json: { visible: true, server_now: new Date().toISOString() } });
       if (u === 'http://localhost/community') return r.fulfill({ status: 200, contentType: 'text/html', body: html });
       if (u.includes('supabase-js') || u.includes('unem-gate')) return r.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
       if (u.startsWith('http://localhost')) return r.fulfill({ status: 200, body: '' });
