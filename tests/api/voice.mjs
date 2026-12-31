@@ -20,6 +20,7 @@ globalThis.fetch = async (url, opts) => {
   if (name === "student_voice") return Response.json({ id: "41" });
   if (name === "review_voice")
     return Response.json({ receipt: session, answered_at: "2026-12-31T19:31:10Z" });
+  if (name === "voice_test_delivery") return Response.json(targets);
   if (name === "voice_delivery") return Response.json(targets);
   throw Error("unexpected destination");
 };
@@ -99,6 +100,17 @@ try {
     true,
   );
   assert.deepEqual(outbound, [device]);
+  const probe = { action: "dispatch-test", receipt: session };
+  assert.equal((await post({ ...probe, reg: "other" })).status, 400);
+  assert.equal((await post({ ...probe, receipt: "invalid" })).status, 400);
+  assert.deepEqual(await (await post(probe)).json(), { accepted: 1, attempted: 2, expired: 0 });
+  assert.equal(log.at(-1)[0], "voice_test_delivery");
+  assert.deepEqual(outbound, [device, device]);
+  targets = [];
+  assert.equal((await post(probe)).status, 403);
+  assert.equal((await post({ action: "badge", token, session, ids: [true] })).status, 400);
+  assert.equal((await post({ action: "badge", token, session, ids: ["2"] })).status, 200);
+  assert.equal(log.at(-1)[1].p_message, '["2"]');
   console.log("Student voice API passed");
 } finally {
   globalThis.fetch = original;

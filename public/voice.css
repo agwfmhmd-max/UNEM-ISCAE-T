@@ -356,3 +356,13 @@
     font-size: 13px;
   }
 }
+#voice-open[hidden] {
+  display: none !important;
+}
+.sv-admin .sv-owner .sv-danger {
+  margin-inline-start: auto;
+  font-size: 14px;
+  color: #a32929;
+  background: #fff1f1;
+  border-color: #efb5b5;
+}

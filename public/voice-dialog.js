@@ -56,6 +56,7 @@ export function show({ request, refresh, unread, fr }) {
   dialog.addEventListener("voice:new", () => {
     incoming.hidden = false;
   });
+  dialog.addEventListener("voice:empty", () => { incoming.hidden = true; });
   tabs.append(sendTab, inboxTab);
   const pick = el("fieldset"),
     legend = el("legend", t("نوع الرسالة", "Type de message"));
@@ -101,16 +102,9 @@ export function show({ request, refresh, unread, fr }) {
     "sv-minor",
   );
   remove.hidden = true;
-  const hint = el(
-    "small",
-    t(
-      "يظهر اسمك ورقم تسجيلك للمشرفين المخوّلين فقط. تجنّب إرفاق بيانات حساسة.",
-      "Seuls les responsables autorisés voient votre nom et matricule. Évitez les données sensibles.",
-    ),
-  );
   const submit = el("button", t("إرسال الرسالة", "Envoyer"), "sv-action");
   submit.type = "submit";
-  form.append(pick, description, input, attach, preview, remove, hint, submit);
+  form.append(pick, description, input, attach, preview, remove, submit);
   dialog.append(heading, tabs, banner, incoming, form, inbox);
   let image = null,
     version = 0,
@@ -206,6 +200,7 @@ export function show({ request, refresh, unread, fr }) {
         inbox.append(el("p", t("لا توجد رسائل هنا بعد.", "Aucun message pour le moment.")));
       for (const row of rows.slice(0, 15)) {
         const card = message(row, (id) => request("image", { id }));
+        card.dataset.voiceId = row.id;
         if (row.answer) {
           const panel = answer(row);
           if (!row.seen_at) {
