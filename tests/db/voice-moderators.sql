@@ -1,11 +1,13 @@
 begin;
 do $fixture$
 declare
- owner_id uuid:=gen_random_uuid(); sid uuid; a uuid; tok text; reg text;
+ owner_id uuid:=gen_random_uuid(); delegate_id uuid:=gen_random_uuid(); sid uuid; a uuid; tok text; reg text;
  actors uuid[]:='{}'; sessions uuid[]:='{}'; tokens text[]:='{}';
  first_msg bigint; another bigint; res jsonb; receipt uuid; request_id uuid:=gen_random_uuid();
 begin
  insert into auth.users(id,email) values(owner_id,'room-owner@fixture.invalid');
+ insert into auth.users(id,email) values(delegate_id,'room-delegate@fixture.invalid');
+ insert into public.supervisor_permissions(email,manage_room_scopes) values('room-delegate@fixture.invalid',true);
  insert into public.user_roles(user_id,role) values(owner_id,'admin');
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  -- Sender, two all-room appointees, class only, general only, banned, offline, regular student.
@@ -23,7 +25,14 @@ begin
    perform public.admin_room_scopes('grant',reg,case i when 4 then 'class:BA:L2' when 5 then 'one:general' else 'all' end,a);
   end if;
  end loop;
+ -- A direct grant by the owner must not turn a delegate's all-room appointment into an owner grant.
+ perform public.admin_room_scopes('grant','I98908','one:general',actors[8]);
+ perform set_config('request.jwt.claim.sub',delegate_id::text,true);
+ perform public.admin_room_scopes('grant','I98908','all',actors[8]);
+ assert not exists(select from public.voice_all_moderators() where recipient=actors[8]);
+ -- Conversely, a delegate adding a direct scope cannot remove a legitimate all-room appointment.
  perform public.admin_room_scopes('grant','I98902','one:general',actors[2]);
+ perform set_config('request.jwt.claim.sub',owner_id::text,true);
  perform public.admin_room_scopes('grant','I98902','level:L2',actors[2]);
  insert into public.fcm_tokens(token,platform,app_id) values('alert-device-native','android','mr.unem.iscae');
  assert public.portal_bind_push(tokens[3],sessions[3],'android','alert-device-native');
@@ -74,5 +83,8 @@ begin
  assert public.voice_moderator_delivery((res->>'moderator_receipt')::uuid)='[]'::jsonb;
  assert not public.student_voice(tokens[3],sessions[3],'badge')?'moderation';
  assert not exists(select from public.voice_moderator_alerts);
+ perform public.admin_room_scopes('revoke','I98908','all',actors[8]);
+ perform public.admin_room_scopes('grant','I98908','all',actors[8]);
+ assert exists(select from public.voice_all_moderators() where recipient=actors[8]);
 end $fixture$;
 rollback;

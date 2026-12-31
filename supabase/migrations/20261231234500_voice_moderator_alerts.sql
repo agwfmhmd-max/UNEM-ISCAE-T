@@ -2,8 +2,26 @@
 begin;
 set local lock_timeout='3s';
 
--- A direct assignment to 'general' alone never confers this privilege. The all-room
--- assignment is materialized on 'general' by the owner-only admin_room_scopes RPC.
+-- The first direct appointing admin may differ from the one granting 'all'.
+-- Keep the attribution of that source independently, without changing room permissions.
+alter table public.community_room_moderators add column if not exists all_granted_by uuid;
+update public.community_room_moderators set all_granted_by=assigned_by
+ where room='general' and 'all'=any(grant_sources) and all_granted_by is null;
+create or replace function public.voice_grant_origin() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+ if not ('all'=any(new.grant_sources)) then
+  new.all_granted_by:=null;
+ elsif tg_op='INSERT' or not ('all'=any(old.grant_sources)) then
+  new.all_granted_by:=coalesce(auth.uid(),new.assigned_by);
+ end if;
+ return new;
+end $$;
+revoke all on function public.voice_grant_origin() from public,anon,authenticated;
+create or replace trigger voice_grant_origin before insert or update of grant_sources on public.community_room_moderators
+ for each row when (new.room='general') execute function public.voice_grant_origin();
+
+-- Only the owner-granted 'all' source qualifies, even if the delegate can also manage rooms.
 create or replace function public.voice_all_moderators() returns table(recipient uuid)
 language sql stable security definer set search_path='' as $$
  select distinct cp.account
@@ -11,6 +29,7 @@ language sql stable security definer set search_path='' as $$
  join public.community_profiles cp on cp.id=r.profile
  join public.student_accounts a on a.id=cp.account
  where r.room='general' and 'all'=any(r.grant_sources)
+   and public.has_role(r.all_granted_by,'admin'::public.app_role) is true
    and not coalesce(cp.banned,false) and a.status='approved'
    and not exists(select from public.student_control_flags f where f.account=a.id and (f.voice_hidden or f.blocked))
 $$;
