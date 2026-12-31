@@ -22,6 +22,13 @@ while IFS= read -r file; do
   sqlfile "$file"
   if [[ "$file" == "$migration" ]]; then break; fi
 done < db/MANIFEST.txt
+for pass in 1 2; do
+  sqlfile supabase/migrations/20261230223000_student_login_statistics.sql
+  sqlfile supabase/migrations/20261231001000_student_study_levels.sql
+done
+sqlfile tests/db/student-login-statistics.sql
+sqlfile tests/db/study-levels.sql
+echo 'PASS: sign-in statistics, permissions, dual enrollment and room access'
 sqlfile tests/db/membership-opt-in.sql
 sqlfile tests/db/membership-requests.sql
 sqlfile "$migration"

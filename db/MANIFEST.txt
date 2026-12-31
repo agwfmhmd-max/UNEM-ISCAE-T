@@ -73,3 +73,5 @@ db/20261127200000_membership_coverage_exclude_sortants.sql
 db/20261128100000_student_roster_atomic_replace.sql
 db/20261128110000_student_registration_sortants_stats.sql
 supabase/migrations/20261230120000_membership_opt_in.sql
+supabase/migrations/20261230223000_student_login_statistics.sql
+supabase/migrations/20261231001000_student_study_levels.sql

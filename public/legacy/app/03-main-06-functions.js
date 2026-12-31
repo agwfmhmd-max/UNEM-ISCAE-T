@@ -262,11 +262,32 @@ function escapeHtml(value){
                 alert('❌ تعذر تحميل صلاحيات الحساب.');
             });
         }
+        function ensureLoginReportCard(){
+            const home=document.getElementById('admin-dashboard-home');
+            if(!home || !isAdmin()) return;
+            const fr=document.documentElement.lang==='fr';
+            const existing=home.querySelector('[data-dash-key="login-stats"]');
+            const card=existing || document.createElement('button');
+            card.type='button'; card.className='admin-dash-card'; card.dataset.dashKey='login-stats';
+            card.innerHTML=fr
+                ? '<b>📈 Connexions étudiantes</b><span>Par date, heure, filière et niveau</span>'
+                : '<b>📈 إحصائيات دخول الطلاب</b><span>سجل الدخول حسب التاريخ والوقت والتخصص والمستوى</span>';
+            if(existing) return;
+            card.onclick=()=>adminDashOpen('login-stats');
+            const analytics=home.querySelector('[onclick*="analytics"]');
+            if(analytics) analytics.after(card); else home.append(card);
+        }
+        function clearLoginReport(){
+            document.getElementById('login-report')?.remove();
+            if(!isAdmin()) document.querySelector('[data-dash-key="login-stats"]')?.remove();
+        }
+        window.addEventListener('pagehide',clearLoginReport);
         function updateAdminDashboardCards(){
+            if(isAdmin()) ensureLoginReportCard(); else clearLoginReport();
             const map={
                 upload:'upload_files',
                 whatsapp:'manage_whatsapp',
-                permissions:'__admin_only__',
+                permissions:'__admin_only__', 'login-stats':'__admin_only__',
                 membership:'manage_cards',
                 analytics:'view_analytics',
                 announcements:'manage_announcements',
@@ -291,8 +312,8 @@ function escapeHtml(value){
             });
         }
 
-        function closeAdminDashboard(){document.getElementById('admin-dashboard-overlay')?.classList.add('hidden');}
-        function adminDashHome(){currentAdminDashPage=null;document.getElementById('admin-dashboard-home').style.display='grid';document.getElementById('admin-dashboard-page').style.display='none';}
+        function closeAdminDashboard(){clearLoginReport();document.getElementById('admin-dashboard-overlay')?.classList.add('hidden');}
+        function adminDashHome(){clearLoginReport();currentAdminDashPage=null;document.getElementById('admin-dashboard-home').style.display='grid';document.getElementById('admin-dashboard-page').style.display='none';}
         async function adminDashOpen(page){
             const required={
                 upload:'upload_files',
@@ -308,8 +329,10 @@ function escapeHtml(value){
                 'curriculum-subjects':'manage_curriculum_subjects',
                 curriculum:'manage_curriculum_subjects'
             }[page];
+            if(page==='login-stats'&&!isAdmin()) return;
             if(page==='permissions'&&!isAdmin()) return alert('❌ إدارة الصلاحيات للمشرف الرئيسي فقط.');
             if(required && !hasPermission(required)) return alert('❌ ليست لديك الصلاحية لهذا القسم.');
+            clearLoginReport();
             currentAdminDashPage=page;
             if(page==='top-files'){ closeAdminDashboard(); openTopFilesPage(); return; }
             if(page==='analytics'){ closeAdminDashboard(); openAnalyticsDashboard(); return; }
@@ -328,6 +351,22 @@ function escapeHtml(value){
             }
             document.getElementById('admin-dashboard-home').style.display='none'; document.getElementById('admin-dashboard-page').style.display='block';
             const c=document.getElementById('admin-dashboard-page-content');
+            if(page==='login-stats'){
+                const report=document.createElement('section');
+                report.id='login-report';
+                const owner=currentUserId;
+                const active=()=>report.isConnected && currentAdminDashPage==='login-stats' && isAdmin() && owner===currentUserId;
+                const fr=document.documentElement.lang==='fr';
+                report.textContent=fr?'Chargement…':'جارٍ التحميل…';
+                c.replaceChildren(report);
+                try {
+                    const loginStats=await import('/admin-login-statistics.js?v=1');
+                    if(active()) loginStats.render(report,supabaseClient,active,fr);
+                } catch {
+                    if(active()) report.textContent=fr?'Chargement impossible. Rouvrez le rapport.':'تعذّر التحميل. افتح التقرير مجددًا.';
+                }
+                return;
+            }
             if(page==='permissions'){renderPermissionsAdmin();return;}
             if(page==='whatsapp'){renderWhatsAppAdmin();return;}
             if(page==='students'){renderStudentsAdmin();return;}
