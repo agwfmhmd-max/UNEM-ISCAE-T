@@ -9,6 +9,7 @@ import {
   corsOptions,
   json,
   normalizeSubjectCode,
+  cloudinaryNotConfiguredMessage,
   readCloudinaryEnv,
   signCloudinaryParams,
 } from "@/lib/unem-server";
@@ -28,7 +29,6 @@ const LEVELS = ["L1", "L2", "L3"];
 const SEMESTERS = ["S1", "S2", "S3", "S4", "S5", "S6"];
 const MAX_SIZE = 60 * 1024 * 1024; // 60 MB
 
-
 export const Route = createFileRoute("/api/public/cloudinary/sign")({
   server: {
     handlers: {
@@ -39,13 +39,9 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
         const { caller } = auth;
         const token = bearerToken(request);
 
-        if (caller.role !== "admin" && caller.role !== "uploader") {
-          return json({ error: "❌ ليس لديك صلاحية لرفع الملفات." }, 403);
-        }
-
         const env = readCloudinaryEnv();
         if (!env) {
-          return json({ error: "❌ إعدادات Cloudinary غير مكتملة على الخادم." }, 500);
+          return json({ error: cloudinaryNotConfiguredMessage() }, 500);
         }
 
         let body: Record<string, unknown>;
@@ -58,6 +54,15 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
         const fileName = String(body["fileName"] ?? "");
         const fileSize = Number(body["fileSize"] ?? 0);
         const section = String(body["section"] ?? "documents").toLowerCase();
+        const grant =
+          section === "results"
+            ? "manage_results"
+            : section === "schedules"
+              ? "manage_schedules"
+              : "upload_files";
+        if (caller.role !== "admin" && caller.role !== "uploader" && !caller.permissions[grant])
+          return json({ error: "لا تملك صلاحية الرفع في هذا القسم." }, 403);
+        const academicYear = String(body["academicYear"] ?? "").trim();
 
         // نوع الملف الفعلي (PDF / Word / PowerPoint / Excel / صورة)
         const typeInfo = fileTypeInfo(fileName);
@@ -69,6 +74,13 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
         }
         if (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > MAX_SIZE) {
           return json({ error: "❌ حجم الملف غير صالح (الحد الأقصى 60 ميغابايت)." }, 400);
+        }
+        if (
+          section === "documents" &&
+          (!/^\d{4}-\d{4}$/.test(academicYear) ||
+            Number(academicYear.slice(5)) !== Number(academicYear.slice(0, 4)) + 1)
+        ) {
+          return json({ error: "❌ السنة الدراسية غير صالحة (مثال: 2026-2027)." }, 400);
         }
 
         const baseFileName =
@@ -105,9 +117,15 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
            --------------------------------------------------------------- */
         if (section === "results") {
           const academicYear = String(body["academicYear"] ?? "").trim();
-          const major = String(body["major"] ?? "").trim().toUpperCase();
-          const resLevel = String(body["level"] ?? "").trim().toUpperCase();
-          const resSemester = String(body["semester"] ?? "").trim().toUpperCase();
+          const major = String(body["major"] ?? "")
+            .trim()
+            .toUpperCase();
+          const resLevel = String(body["level"] ?? "")
+            .trim()
+            .toUpperCase();
+          const resSemester = String(body["semester"] ?? "")
+            .trim()
+            .toUpperCase();
           if (!/^\d{4}-\d{4}$/.test(academicYear)) {
             return json({ error: "❌ السنة الجامعية غير صالحة (مثال: 2024-2025)." }, 400);
           }
@@ -137,6 +155,57 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
           });
         }
 
+        /* ---------------------------------------------------------------
+           قسم الجداول الدراسية (Emplois du temps): PDF أو صورة JPG/PNG.
+           لا يعتمد على المواد ولا أنواع المستندات. admin و uploader فقط.
+           --------------------------------------------------------------- */
+        if (section === "schedules") {
+          const schAcademicYear = String(body["academicYear"] ?? "").trim();
+          const schSpec = String(body["specialization"] ?? "")
+            .trim()
+            .toUpperCase();
+          const schLevel = String(body["level"] ?? "")
+            .trim()
+            .toUpperCase();
+          const schSemester = String(body["semester"] ?? "")
+            .trim()
+            .toUpperCase();
+          const schGroup = String(body["group"] ?? "")
+            .trim()
+            .toUpperCase();
+          if (!/^\d{4}-\d{4}$/.test(schAcademicYear)) {
+            return json({ error: "❌ السنة الجامعية غير صالحة (مثال: 2026-2027)." }, 400);
+          }
+          if (!/^[A-Z0-9_]{1,20}$/.test(schSpec)) {
+            return json({ error: "❌ التخصص غير صالح." }, 400);
+          }
+          if (!/^(L[1-3]|M[1-2])$/.test(schLevel)) {
+            return json({ error: "❌ المستوى غير صالح." }, 400);
+          }
+          if (schSemester && !SEMESTERS.includes(schSemester)) {
+            return json({ error: "❌ الفصل غير صالح." }, 400);
+          }
+          if (schGroup && !/^[A-Z0-9_]{1,10}$/.test(schGroup)) {
+            return json({ error: "❌ المجموعة غير صالحة." }, 400);
+          }
+          const schFolder = [
+            "UNEM_ISCAE/SCHEDULES",
+            schAcademicYear,
+            schSpec,
+            schLevel,
+            schSemester || "ALL",
+          ].join("/");
+          return json({
+            ...(await buildSignature(schFolder, "schedule")),
+            section: "schedules",
+            academicYear: schAcademicYear,
+            specialization: schSpec,
+            level: schLevel,
+            semester: schSemester,
+            group: schGroup,
+          });
+        }
+
         // الماستر: MASTER_FC / M1 / M2 تُطبَّع إلى مفاتيح التخزين (FC + L1/L2) قبل أي تحقق
         const scopeKeys = normalizeMasterScope(
           String(body["specialization"] ?? ""),
@@ -160,7 +229,6 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
         const subjectCode = isMasterCycle ? masterStorageCode(plainSubjectCode) : plainSubjectCode;
         const fileTypeSlug = String(body["fileTypeSlug"] ?? body["fileType"] ?? "").trim();
 
-
         if (!SPECS.includes(specialization)) return json({ error: "❌ تخصص غير صالح." }, 400);
         if (!LEVELS.includes(level)) return json({ error: "❌ مستوى غير صالح." }, 400);
         if (!SEMESTERS.includes(semester)) return json({ error: "❌ فصل غير صالح." }, 400);
@@ -173,7 +241,10 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
           );
         }
         if (!plainSubjectCode) return json({ error: "❌ يجب اختيار المادة." }, 400);
-        if (isMasterCycle && (!MASTER_SPECS.includes(specialization) || (level !== "L1" && level !== "L2"))) {
+        if (
+          isMasterCycle &&
+          (!MASTER_SPECS.includes(specialization) || (level !== "L1" && level !== "L2"))
+        ) {
           return json({ error: "❌ تخصص أو مستوى الماستر غير صالح." }, 400);
         }
         if (isMasterCycle && !subjectName) {
@@ -212,7 +283,9 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
           }
           if (!allowedMaster) {
             return json(
-              { error: `❌ المادة المختارة غير موجودة ضمن Master ${specialization} / ${semester}.` },
+              {
+                error: `❌ المادة المختارة غير موجودة ضمن Master ${specialization} / ${semester}.`,
+              },
               400,
             );
           }
@@ -271,8 +344,8 @@ export const Route = createFileRoute("/api/public/cloudinary/sign")({
           fileTypeId: type.id,
           fileTypeName: type.name,
           fileTypeSlug: type.slug,
+          academicYear,
         });
-
       },
     },
   },

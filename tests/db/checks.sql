@@ -109,7 +109,7 @@ begin
     perform public.community_message_remove_media(tB,mid2);
     raise exception 'TEST_EXPECTED_FORBIDDEN';
   exception when others then
-    if sqlerrm<>'forbidden' then raise; end if;
+    if sqlerrm<>'community_media_forbidden' then raise; end if;
   end;
   perform public.community_message_remove_media(tA,mid2);
   perform pg_temp.must(not exists(select 1 from public.community_messages where id=mid2) and not exists(select 1 from storage.objects where bucket_id='community-media' and name='community/solo.png'), 'حذف المرفق المنفرد لم يحذف الرسالة وملف التخزين');
@@ -126,14 +126,14 @@ begin
   perform pg_temp.api(tA,'del_message',jsonb_build_object('id',mid2));
   perform pg_temp.must(not exists(select 1 from public.community_messages where id=mid2) and not exists(select 1 from storage.objects where bucket_id='community-media' and name='community/delete-message.png'), 'زر حذف الرسالة لم يحذف المرفق من التخزين');
   -- الإكمال التلقائي لا يعرض إلا الحسابات المعتمدة والمؤهلة للغرفة/المجموعة.
-  r := public.community_member_suggestions(tA,'general','I180');
-  perform pg_temp.must(jsonb_array_length(r)=3 and exists(select 1 from jsonb_array_elements(r) x where x->>'reg'='I18001'), 'اقتراحات الغرفة العامة يجب أن تعرض الحسابات المعتمدة المطابقة للبادئة');
+  r := public.community_member_suggestions(tA,'general','Student');
+  perform pg_temp.must(jsonb_array_length(r)=3 and exists(select 1 from jsonb_array_elements(r) x where x->>'name'='Student Alpha'), 'اقتراحات الغرفة العامة يجب أن تعرض الحسابات المعتمدة المطابقة للبادئة');
   r := pg_temp.api(tA,'group_new','{"name":"Alpha study group","subject":"Tests","max":5,"descr":""}');
   room := 'group:'||(r->>'id');
-  r := public.community_member_suggestions(tA,room,'I180');
-  perform pg_temp.must(jsonb_array_length(r)=1 and r->0->>'reg'='I18001', 'اقتراح المجموعة يجب أن يقتصر على أعضائها');
+  r := public.community_member_suggestions(tA,room,'Student');
+  perform pg_temp.must(jsonb_array_length(r)=1 and r->0->>'name'='Student Alpha', 'اقتراح المجموعة يجب أن يقتصر على أعضائها');
   begin
-    perform public.community_member_suggestions(tB,room,'I180');
+    perform public.community_member_suggestions(tB,room,'Student');
     raise exception 'TEST_EXPECTED_FORBIDDEN';
   exception when others then
     if sqlerrm<>'forbidden' then raise; end if;
@@ -325,7 +325,7 @@ begin
   perform pg_temp.must(public.student_reg_allowed('I18000') and public.student_reg_allowed('I99999'), 'I18000 و I99999 يجب أن يكونا صالحين');
   perform pg_temp.must(public.student_reg_allowed('I17562') and public.student_reg_allowed('I10000'), 'أرقام الخريجين القدامى (مثل I17562) يجب أن تكون صالحة');
   perform pg_temp.must(not public.student_reg_allowed('I09999') and not public.student_reg_allowed('I1234') and not public.student_reg_allowed('X18000') and not public.student_reg_allowed(''), 'أشكال الأرقام غير الصحيحة يجب أن تُرفض');
-  perform pg_temp.must(not public.student_reg_allowed('I17999') and not public.student_reg_allowed('I01') and not public.student_reg_allowed('I1800'), 'الأرقام القديمة أو الناقصة يجب أن تُرفض');
+  perform pg_temp.must(public.student_reg_allowed('I17999') and not public.student_reg_allowed('I01') and not public.student_reg_allowed('I1800'), 'قبول أرقام الخريجين ورفض الأرقام الناقصة');
   perform set_config('request.jwt.claim.sub',adm::text,true);
   r := public.student_device_admin('set_registration_enabled',jsonb_build_object('enabled',false));
   perform pg_temp.must((r->>'enabled')::boolean=false, 'المشرف يجب أن يستطيع إيقاف إنشاء الحساب');

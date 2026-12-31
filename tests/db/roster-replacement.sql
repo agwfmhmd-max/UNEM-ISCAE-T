@@ -54,9 +54,9 @@ begin
 
   -- Sortants يحتفظون بمستوى L3 في السجل لأغراض التوافق، لكن الرسم يفصلهم حسب الدفعة.
   insert into public.student_roster(spec,level,promo,academic_year,full_name,name_norm,reg_no,reg_no_norm)
-  values('BA','L3',2024,v_year,'Graduated Student',public.student_norm_name('Graduated Student'),'I90005',public.student_norm_reg('I90005'));
+  values('BA','L3',24,v_year,'Graduated Student',public.student_norm_name('Graduated Student'),'I90005',public.student_norm_reg('I90005'));
   v_result := public.student_registration_stats();
-  if not exists(select 1 from jsonb_array_elements(v_result->'by_level') e where e->>'key'='Sortants · Promo 2024' and (e->>'count')::int=1) then
+  if not exists(select 1 from jsonb_array_elements(v_result->'by_level') e where e->>'key'='Sortants · Promo 24' and (e->>'count')::int=1) then
     raise exception 'FAIL: Sortant is missing from its separate promo category: %',v_result->'by_level';
   end if;
   if exists(select 1 from jsonb_array_elements(v_result->'by_level') e where e->>'key'='L3' and (e->>'count')::int > (select count(*) from public.student_roster where promo is null and level='L3')) then

@@ -14,6 +14,8 @@ echo "— إعادة التطبيق فوق قاعدة موجودة (يجب أل�
 bash db/apply_all.sh "$SCR"
 psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/student-login-statistics.sql
 psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/study-levels.sql
+psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/room-scopes.sql
+psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/portal-controls.sql
 if [ -f tests/db/checks.sql ]; then psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/checks.sql; fi
 if [ -f tests/db/security.sql ]; then psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/security.sql; fi
 psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/membership-opt-in.sql

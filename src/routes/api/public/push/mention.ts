@@ -1,8 +1,8 @@
+import { notificationRpc as rpc } from "@/lib/unem-notification.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { corsOptions, json } from "@/lib/unem-server";
 import { readVapidEnv, type StoredPushSubscription } from "@/lib/unem-push";
 import { dispatchPush } from "@/lib/unem-push-fanout";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/unem-config";
 
 /**
  * إشعار الإشارة (@) في مجتمع الطلاب.
@@ -15,21 +15,6 @@ type Targets = {
   url: string;
   subs: StoredPushSubscription[];
 };
-
-
-async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T | null> {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(args),
-  }).catch(() => null);
-  if (!res || !res.ok) return null;
-  return (await res.json().catch(() => null)) as T | null;
-}
 
 export const Route = createFileRoute("/api/public/push/mention")({
   server: {
@@ -45,12 +30,18 @@ export const Route = createFileRoute("/api/public/push/mention")({
 
         const token = String(body["token"] ?? "");
         const messageId = Number(body["message_id"]);
-        if (token.length < 30 || token.length > 200 || !Number.isSafeInteger(messageId) || messageId < 1) {
+        if (
+          token.length < 30 ||
+          token.length > 200 ||
+          !Number.isSafeInteger(messageId) ||
+          messageId < 1
+        ) {
           return json({ error: "بيانات غير صالحة." }, 400);
         }
 
         const vapid = readVapidEnv();
-        if (!vapid) return json({ sent: 0, reason: "push_not_configured" });
+        if (!vapid || !process.env["SUPABASE_SERVICE_ROLE_KEY"])
+          return json({ sent: 0, reason: "push_not_configured" });
 
         const targets = await rpc<Targets>("community_mention_push_targets", {
           p_token: token,
@@ -68,7 +59,12 @@ export const Route = createFileRoute("/api/public/push/mention")({
         };
 
         // توزيع الإرسال على طلبات فرعية متوازية (يصل لأكثر من ألف طالب خلال ثوانٍ)
-        const { sent, gone } = await dispatchPush(new URL(request.url).origin, targets.subs, payload, vapid);
+        const { sent, gone } = await dispatchPush(
+          new URL(request.url).origin,
+          targets.subs,
+          payload,
+          vapid,
+        );
 
         return json({ sent, expired: gone });
       },

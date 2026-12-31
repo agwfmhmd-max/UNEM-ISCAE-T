@@ -264,30 +264,46 @@ function escapeHtml(value){
         }
         function ensureLoginReportCard(){
             const home=document.getElementById('admin-dashboard-home');
-            if(!home || !isAdmin()) return;
+            if(!home)return;
             const fr=document.documentElement.lang==='fr';
-            const existing=home.querySelector('[data-dash-key="login-stats"]');
-            const card=existing || document.createElement('button');
-            card.type='button'; card.className='admin-dash-card'; card.dataset.dashKey='login-stats';
-            card.innerHTML=fr
-                ? '<b>📈 Connexions étudiantes</b><span>Par date, heure, filière et niveau</span>'
-                : '<b>📈 إحصائيات دخول الطلاب</b><span>سجل الدخول حسب التاريخ والوقت والتخصص والمستوى</span>';
-            if(existing) return;
-            card.onclick=()=>adminDashOpen('login-stats');
-            const analytics=home.querySelector('[onclick*="analytics"]');
-            if(analytics) analytics.after(card); else home.append(card);
+            const anchor=home.querySelector('[onclick*="analytics"]');
+            function entry(key,url,ar,label,arNote,frNote){
+                const right={'login-stats':'view_student_logins','room-scopes':'manage_room_scopes','footer':'manage_footer'}[key];
+                if(!hasPermission(right))return;
+                let card=home.querySelector('[data-dash-key="'+key+'"]');
+                if(!card){
+                    card=document.createElement('button');
+                    card.type='button';card.className='admin-dash-card';card.dataset.dashKey=key;
+                    card.onclick=()=>{if(hasPermission(right))location.assign(url)};
+                    if(anchor)anchor.after(card);else home.append(card);
+                }
+                card.replaceChildren();
+                for(const [tag,a,f] of [['b',ar,label],['span',arNote,frNote]]){
+                    const node=document.createElement(tag);
+                    node.dataset.opsAr=a;node.dataset.opsFr=f;node.textContent=fr?f:a;
+                    card.append(node);
+                }
+            }
+            entry('footer','/admin-footer','تذييل المنصة','Pied de page',
+                'اختيار ما يظهر عند الضغط على MDA','Configurer le clic sur MDA');
+            entry('room-scopes','/admin-rooms','مشرفو الغرف','Modérateurs des salons',
+                'تعيين المشرفين وسحب التفويض','Attribuer et retirer des mandats');
+            entry('login-stats','/admin-logins','إحصائيات دخول الطلاب','Connexions étudiantes',
+                'رسوم بيانية وسجل الدخول','Graphiques et historique');
         }
         function clearLoginReport(){
             document.getElementById('login-report')?.remove();
-            if(!isAdmin()) document.querySelector('[data-dash-key="login-stats"]')?.remove();
+            for(const [key,permission] of Object.entries({'login-stats':'view_student_logins','room-scopes':'manage_room_scopes','footer':'manage_footer'})){
+                if(!hasPermission(permission))document.querySelector('[data-dash-key="'+key+'"]')?.remove();
+            }
         }
         window.addEventListener('pagehide',clearLoginReport);
         function updateAdminDashboardCards(){
-            if(isAdmin()) ensureLoginReportCard(); else clearLoginReport();
+            clearLoginReport();ensureLoginReportCard();
             const map={
                 upload:'upload_files',
                 whatsapp:'manage_whatsapp',
-                permissions:'__admin_only__', 'login-stats':'__admin_only__',
+                permissions:'__admin_only__', 'login-stats':'view_student_logins','room-scopes':'manage_room_scopes',footer:'manage_footer',
                 membership:'manage_cards',
                 analytics:'view_analytics',
                 announcements:'manage_announcements',
@@ -329,7 +345,7 @@ function escapeHtml(value){
                 'curriculum-subjects':'manage_curriculum_subjects',
                 curriculum:'manage_curriculum_subjects'
             }[page];
-            if(page==='login-stats'&&!isAdmin()) return;
+            if(page==='login-stats'&&!hasPermission('view_student_logins')) return;
             if(page==='permissions'&&!isAdmin()) return alert('❌ إدارة الصلاحيات للمشرف الرئيسي فقط.');
             if(required && !hasPermission(required)) return alert('❌ ليست لديك الصلاحية لهذا القسم.');
             clearLoginReport();
@@ -355,12 +371,12 @@ function escapeHtml(value){
                 const report=document.createElement('section');
                 report.id='login-report';
                 const owner=currentUserId;
-                const active=()=>report.isConnected && currentAdminDashPage==='login-stats' && isAdmin() && owner===currentUserId;
+                const active=()=>report.isConnected && currentAdminDashPage==='login-stats' && hasPermission('view_student_logins') && owner===currentUserId;
                 const fr=document.documentElement.lang==='fr';
                 report.textContent=fr?'Chargement…':'جارٍ التحميل…';
                 c.replaceChildren(report);
                 try {
-                    const loginStats=await import('/admin-login-statistics.js?v=1');
+                    const loginStats=await import('/admin-login-statistics.js?v=2027');
                     if(active()) loginStats.render(report,supabaseClient,active,fr);
                 } catch {
                     if(active()) report.textContent=fr?'Chargement impossible. Rouvrez le rapport.':'تعذّر التحميل. افتح التقرير مجددًا.';
@@ -616,6 +632,7 @@ function escapeHtml(value){
             box.innerHTML='<p>⏳ جاري تحميل الصلاحيات…</p>';
             const {data,error}=await supabaseClient.from('supervisor_permissions').select('*').eq('email',email).maybeSingle();
             if(error){box.innerHTML='<div class="status-msg error" style="display:block">❌ '+escapeHtml(error.message)+'</div>';return;}
+            box.permissionSnapshot={email,data};
             box.innerHTML='<div style="display:grid;gap:10px;margin-top:15px">'+ADMIN_PERMISSIONS.map(([k,label])=>`<label style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:11px"><input type="checkbox" data-supervisor-permission="1" id="perm-${k}" ${data&&data[k]===true?'checked':''}> <span>${label}</span></label>`).join('')+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="wa-save" onclick="setAllSupervisorPermissions(true)">تحديد جميع الصلاحيات</button><button type="button" class="wa-save" style="background:#64748b" onclick="setAllSupervisorPermissions(false)">إلغاء التحديد</button></div><button class="btn-submit" onclick="saveSupervisorPermission()" style="margin-top:4px">حفظ الصلاحيات</button></div>';
         }
         function setAllSupervisorPermissions(checked){document.querySelectorAll('#perm-box input[data-supervisor-permission="1"]').forEach(el=>el.checked=!!checked);}
@@ -629,7 +646,18 @@ function escapeHtml(value){
             const originalText=button?.textContent||'حفظ الصلاحيات';
             if(button){button.disabled=true;button.textContent='⏳ جاري حفظ الصلاحيات...';}
             try{
-                let {error}=await supabaseClient.from('supervisor_permissions').upsert(row,{onConflict:'email'});
+                if(!isAdmin()) throw Error('هذه العملية للمشرف الرئيسي.');
+                const snapshot=document.getElementById('perm-box').permissionSnapshot;
+                if(!snapshot || snapshot.email!==email)throw Error('حمّل صلاحيات هذا البريد أولاً.');
+                // Use the audited editor on shared installations. Preserve rights for sections
+                // that are not installed in this edition instead of silently clearing them.
+                const {email:recipient,...grants}=row;
+                for(const key of ['manage_supervisors','manage_community','manage_registrations','view_audit','manage_automations','view_free_rooms']){
+                    if(snapshot.data?.[key]===true)grants[key]=true;
+                }
+                if(snapshot.data?.suspended)throw Error('هذا الحساب معلّق. أعد تفعيله من إدارة المشرفين أولاً.');
+                let {error}=await supabaseClient.rpc('save_supervisor',{p_email:recipient,p_grants:grants,p_suspend:false,p_expected:snapshot.data?.updated_at??null});
+                if(error?.code==='PGRST202')({error}=await supabaseClient.from('supervisor_permissions').upsert(row,{onConflict:'email'}));
                 let communityColumnMissing=false;
                 if(error && /moderate_community/i.test(String(error.message||error))){
                     // قاعدة البيانات لم تُحدَّث بعد بصلاحية إشراف المجتمع: احفظ بقية الصلاحيات ونبّه المشرف.
@@ -638,6 +666,7 @@ function escapeHtml(value){
                     ({error}=await supabaseClient.from('supervisor_permissions').upsert(fallbackRow,{onConflict:'email'}));
                 }
                 if(error)throw error;
+                await loadSupervisorPermission();
                 alert(communityColumnMissing
                     ? '✅ تم حفظ الصلاحيات، لكن «إشراف المجتمع» لم تُحفظ.\nشغّل db/20261018090000_community_staff_access_and_visitors.sql في Supabase SQL Editor ثم احفظ الصلاحيات مجدداً.'
                     : '✅ تم حفظ صلاحيات المشرف.');

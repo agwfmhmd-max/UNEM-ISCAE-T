@@ -1,3 +1,4 @@
+import { notificationRpc as rpc } from "@/lib/unem-notification.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { corsOptions, json } from "@/lib/unem-server";
 import { readVapidEnv, type StoredPushSubscription } from "@/lib/unem-push";
@@ -24,20 +25,6 @@ const CARD_TITLE = "🪪 بطاقة الانتساب الرقمية";
 const CARD_BODY =
   "بطاقة انتسابك الرقمية للاتحاد الوطني لطلبة موريتانيا بالمعهد العالي للمحاسبة وإدارة المؤسسات أصبحت متاحة الآن";
 
-async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T | null> {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(args),
-  }).catch(() => null);
-  if (!res || !res.ok) return null;
-  return (await res.json().catch(() => null)) as T | null;
-}
-
 export const Route = createFileRoute("/api/public/push/activity")({
   server: {
     handlers: {
@@ -55,7 +42,11 @@ export const Route = createFileRoute("/api/public/push/activity")({
           const auth = request.headers.get("authorization") ?? "";
           if (!/^Bearer\s+\S{20,}$/.test(auth)) return json({ error: "غير مصرّح." }, 401);
           const regs = (Array.isArray(body["regs"]) ? (body["regs"] as unknown[]) : [])
-            .map((x) => String(x ?? "").trim().toUpperCase())
+            .map((x) =>
+              String(x ?? "")
+                .trim()
+                .toUpperCase(),
+            )
             .filter((x) => /^I[0-9]{5}$/.test(x))
             .slice(0, 300);
           if (regs.length === 0) return json({ error: "لا أرقام تسجيل صالحة." }, 400);
@@ -63,12 +54,23 @@ export const Route = createFileRoute("/api/public/push/activity")({
           if (!vapidCard) return json({ sent: 0, accounts: 0, reason: "push_not_configured" });
           const rc = await fetch(`${SUPABASE_URL}/rest/v1/rpc/student_card_push_targets`, {
             method: "POST",
-            headers: { apikey: SUPABASE_ANON_KEY, Authorization: auth, "content-type": "application/json" },
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: auth,
+              "content-type": "application/json",
+            },
             body: JSON.stringify({ p_regs: regs, p_force: body["force"] === true }),
           }).catch(() => null);
           if (!rc) return json({ error: "تعذر الاتصال بقاعدة البيانات." }, 502);
-          if (!rc.ok) return json({ error: "غير مصرّح." }, rc.status === 401 || rc.status === 403 ? 403 : 400);
-          const ct = (await rc.json().catch(() => null)) as { accounts?: number; subs?: StoredPushSubscription[] } | null;
+          if (!rc.ok)
+            return json(
+              { error: "غير مصرّح." },
+              rc.status === 401 || rc.status === 403 ? 403 : 400,
+            );
+          const ct = (await rc.json().catch(() => null)) as {
+            accounts?: number;
+            subs?: StoredPushSubscription[];
+          } | null;
           const csubs = ct && Array.isArray(ct.subs) ? ct.subs : [];
           if (csubs.length === 0) return json({ sent: 0, accounts: ct?.accounts ?? 0 });
           const r = await dispatchPush(
@@ -83,12 +85,19 @@ export const Route = createFileRoute("/api/public/push/activity")({
         const token = String(body["token"] ?? "");
         const kind = String(body["kind"] ?? "");
         const id = String(body["id"] ?? "");
-        if (token.length < 30 || token.length > 200 || !KINDS.has(kind) || id.length < 1 || id.length > 40) {
+        if (
+          token.length < 30 ||
+          token.length > 200 ||
+          !KINDS.has(kind) ||
+          id.length < 1 ||
+          id.length > 40
+        ) {
           return json({ error: "بيانات غير صالحة." }, 400);
         }
 
         const vapid = readVapidEnv();
-        if (!vapid) return json({ sent: 0, reason: "push_not_configured" });
+        if (!vapid || !process.env["SUPABASE_SERVICE_ROLE_KEY"])
+          return json({ sent: 0, reason: "push_not_configured" });
 
         const targets =
           kind === "test"
@@ -111,7 +120,12 @@ export const Route = createFileRoute("/api/public/push/activity")({
         };
 
         // توزيع الإرسال على طلبات فرعية متوازية (يصل لأكثر من ألف طالب خلال ثوانٍ)
-        const { sent, gone } = await dispatchPush(new URL(request.url).origin, targets.subs, payload, vapid);
+        const { sent, gone } = await dispatchPush(
+          new URL(request.url).origin,
+          targets.subs,
+          payload,
+          vapid,
+        );
 
         return json({ sent, expired: gone });
       },
