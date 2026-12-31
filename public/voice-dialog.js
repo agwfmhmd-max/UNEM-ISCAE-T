@@ -28,7 +28,7 @@ async function photo(file) {
     URL.revokeObjectURL(url);
   }
 }
-export function show({ request, refresh, unread, fr }) {
+export function show({ request, refresh, unread, moderation, fr }) {
   const { t, labels, message, answer, fail } = strings(fr);
   const dialog = el("dialog", null, "sv-voice");
   dialog.id = "student-voice";
@@ -56,7 +56,9 @@ export function show({ request, refresh, unread, fr }) {
   dialog.addEventListener("voice:new", () => {
     incoming.hidden = false;
   });
-  dialog.addEventListener("voice:empty", () => { incoming.hidden = true; });
+  dialog.addEventListener("voice:empty", () => {
+    incoming.hidden = true;
+  });
   tabs.append(sendTab, inboxTab);
   const pick = el("fieldset"),
     legend = el("legend", t("نوع الرسالة", "Type de message"));
@@ -105,7 +107,59 @@ export function show({ request, refresh, unread, fr }) {
   const submit = el("button", t("إرسال الرسالة", "Envoyer"), "sv-action");
   submit.type = "submit";
   form.append(pick, description, input, attach, preview, remove, submit);
-  dialog.append(heading, tabs, banner, incoming, form, inbox);
+  const alerts = el("section", null, "sv-moderation");
+  alerts.setAttribute("aria-live", "polite");
+  function showAlerts(notice) {
+    alerts.replaceChildren();
+    alerts.hidden = !notice;
+    if (!notice) return;
+    const latest = el("time", strings(fr).date(notice.at));
+    latest.dateTime = notice.at;
+    const seen = button(
+      t("تحديد كمقروء", "Marquer comme lu"),
+      async () => {
+        seen.disabled = true;
+        try {
+          await request("ack_moderation", { id: notice.latest });
+          if (seen.isConnected) showAlerts(null);
+          refresh();
+        } catch {
+          seen.disabled = false;
+          seen.textContent = fail;
+        }
+      },
+      "sv-minor",
+    );
+    alerts.append(
+      el("b", t("تنبيهات مشرفي جميع الغرف", "Alertes de modération")),
+      el(
+        "p",
+        t("رسائل جديدة في صوت الطالب", "Nouveaux messages dans Voix étudiante") +
+          " · " +
+          notice.count,
+      ),
+      latest,
+      seen,
+    );
+    // Moderating rooms does not confer access to names, photos or replies.
+    if (typeof supabaseClient !== "undefined" && supabaseClient?.rpc) {
+      Promise.resolve(supabaseClient.rpc("can_review_voice"))
+        .then(({ data, error }) => {
+          if (error || data !== true || !seen.isConnected) return;
+          const link = el(
+            "a",
+            t("فتح الملاحظات والمشاكل", "Ouvrir les remarques et problèmes"),
+            "sv-minor",
+          );
+          link.href = "/admin-feedback";
+          alerts.append(link);
+        })
+        .catch(() => {});
+    }
+  }
+  dialog.addEventListener("voice:moderation", (e) => showAlerts(e.detail));
+  dialog.append(heading, alerts, tabs, banner, incoming, form, inbox);
+  showAlerts(moderation);
   let image = null,
     version = 0,
     requestId,
