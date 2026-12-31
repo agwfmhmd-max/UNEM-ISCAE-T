@@ -10,6 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminFooterRouteImport } from './routes/admin-footer'
+import { Route as AdminLoginsRouteImport } from './routes/admin-logins'
+import { Route as AdminRoomsRouteImport } from './routes/admin-rooms'
 import { Route as CardAdminRouteImport } from './routes/card-admin'
 import { Route as CommunityRouteImport } from './routes/community'
 import { Route as EmploisRouteImport } from './routes/emplois'
@@ -22,7 +25,9 @@ import { Route as ScanCardRouteImport } from './routes/scan-card'
 import { Route as StudentRouteImport } from './routes/student'
 import { Route as VerifyCardRouteImport } from './routes/verify-card'
 import { Route as ApiStudentRouteImport } from './routes/api/student'
+import { Route as ApiStudentPhotoRouteImport } from './routes/api/student-photo'
 import { Route as ApiWebProxyRouteImport } from './routes/api/web-proxy'
+import { Route as ApiPublicFooterRouteImport } from './routes/api/public/footer'
 import { Route as ApiPublicSchedulesRouteImport } from './routes/api/public/schedules'
 import { Route as ApiPublicCloudinaryConfigRouteImport } from './routes/api/public/cloudinary/config'
 import { Route as ApiPublicCloudinaryDestroyRouteImport } from './routes/api/public/cloudinary/destroy'
@@ -32,11 +37,27 @@ import { Route as ApiPublicPushActivityRouteImport } from './routes/api/public/p
 import { Route as ApiPublicPushMentionRouteImport } from './routes/api/public/push/mention'
 import { Route as ApiPublicPushRelayRouteImport } from './routes/api/public/push/relay'
 import { Route as ApiPublicPushSendRouteImport } from './routes/api/public/push/send'
+import { Route as ApiPublicPushTargetRouteImport } from './routes/api/public/push/target'
 import { Route as ApiPublicPushVapidKeyRouteImport } from './routes/api/public/push/vapid-key'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminFooterRoute = AdminFooterRouteImport.update({
+  id: '/admin-footer',
+  path: '/admin-footer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLoginsRoute = AdminLoginsRouteImport.update({
+  id: '/admin-logins',
+  path: '/admin-logins',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoomsRoute = AdminRoomsRouteImport.update({
+  id: '/admin-rooms',
+  path: '/admin-rooms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CardAdminRoute = CardAdminRouteImport.update({
@@ -99,9 +120,19 @@ const ApiStudentRoute = ApiStudentRouteImport.update({
   path: '/api/student',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStudentPhotoRoute = ApiStudentPhotoRouteImport.update({
+  id: '/api/student-photo',
+  path: '/api/student-photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebProxyRoute = ApiWebProxyRouteImport.update({
   id: '/api/web-proxy',
   path: '/api/web-proxy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicFooterRoute = ApiPublicFooterRouteImport.update({
+  id: '/api/public/footer',
+  path: '/api/public/footer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSchedulesRoute = ApiPublicSchedulesRouteImport.update({
@@ -151,6 +182,11 @@ const ApiPublicPushSendRoute = ApiPublicPushSendRouteImport.update({
   path: '/api/public/push/send',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPushTargetRoute = ApiPublicPushTargetRouteImport.update({
+  id: '/api/public/push/target',
+  path: '/api/public/push/target',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPushVapidKeyRoute = ApiPublicPushVapidKeyRouteImport.update({
   id: '/api/public/push/vapid-key',
   path: '/api/public/push/vapid-key',
@@ -159,6 +195,9 @@ const ApiPublicPushVapidKeyRoute = ApiPublicPushVapidKeyRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin-footer': typeof AdminFooterRoute
+  '/admin-logins': typeof AdminLoginsRoute
+  '/admin-rooms': typeof AdminRoomsRoute
   '/card-admin': typeof CardAdminRoute
   '/community': typeof CommunityRoute
   '/emplois': typeof EmploisRoute
@@ -171,7 +210,9 @@ export interface FileRoutesByFullPath {
   '/student': typeof StudentRoute
   '/verify-card': typeof VerifyCardRoute
   '/api/student': typeof ApiStudentRoute
+  '/api/student-photo': typeof ApiStudentPhotoRoute
   '/api/web-proxy': typeof ApiWebProxyRoute
+  '/api/public/footer': typeof ApiPublicFooterRoute
   '/api/public/schedules': typeof ApiPublicSchedulesRoute
   '/api/public/cloudinary/config': typeof ApiPublicCloudinaryConfigRoute
   '/api/public/cloudinary/destroy': typeof ApiPublicCloudinaryDestroyRoute
@@ -181,10 +222,14 @@ export interface FileRoutesByFullPath {
   '/api/public/push/mention': typeof ApiPublicPushMentionRoute
   '/api/public/push/relay': typeof ApiPublicPushRelayRoute
   '/api/public/push/send': typeof ApiPublicPushSendRoute
+  '/api/public/push/target': typeof ApiPublicPushTargetRoute
   '/api/public/push/vapid-key': typeof ApiPublicPushVapidKeyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin-footer': typeof AdminFooterRoute
+  '/admin-logins': typeof AdminLoginsRoute
+  '/admin-rooms': typeof AdminRoomsRoute
   '/card-admin': typeof CardAdminRoute
   '/community': typeof CommunityRoute
   '/emplois': typeof EmploisRoute
@@ -197,7 +242,9 @@ export interface FileRoutesByTo {
   '/student': typeof StudentRoute
   '/verify-card': typeof VerifyCardRoute
   '/api/student': typeof ApiStudentRoute
+  '/api/student-photo': typeof ApiStudentPhotoRoute
   '/api/web-proxy': typeof ApiWebProxyRoute
+  '/api/public/footer': typeof ApiPublicFooterRoute
   '/api/public/schedules': typeof ApiPublicSchedulesRoute
   '/api/public/cloudinary/config': typeof ApiPublicCloudinaryConfigRoute
   '/api/public/cloudinary/destroy': typeof ApiPublicCloudinaryDestroyRoute
@@ -207,11 +254,15 @@ export interface FileRoutesByTo {
   '/api/public/push/mention': typeof ApiPublicPushMentionRoute
   '/api/public/push/relay': typeof ApiPublicPushRelayRoute
   '/api/public/push/send': typeof ApiPublicPushSendRoute
+  '/api/public/push/target': typeof ApiPublicPushTargetRoute
   '/api/public/push/vapid-key': typeof ApiPublicPushVapidKeyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin-footer': typeof AdminFooterRoute
+  '/admin-logins': typeof AdminLoginsRoute
+  '/admin-rooms': typeof AdminRoomsRoute
   '/card-admin': typeof CardAdminRoute
   '/community': typeof CommunityRoute
   '/emplois': typeof EmploisRoute
@@ -224,7 +275,9 @@ export interface FileRoutesById {
   '/student': typeof StudentRoute
   '/verify-card': typeof VerifyCardRoute
   '/api/student': typeof ApiStudentRoute
+  '/api/student-photo': typeof ApiStudentPhotoRoute
   '/api/web-proxy': typeof ApiWebProxyRoute
+  '/api/public/footer': typeof ApiPublicFooterRoute
   '/api/public/schedules': typeof ApiPublicSchedulesRoute
   '/api/public/cloudinary/config': typeof ApiPublicCloudinaryConfigRoute
   '/api/public/cloudinary/destroy': typeof ApiPublicCloudinaryDestroyRoute
@@ -234,12 +287,16 @@ export interface FileRoutesById {
   '/api/public/push/mention': typeof ApiPublicPushMentionRoute
   '/api/public/push/relay': typeof ApiPublicPushRelayRoute
   '/api/public/push/send': typeof ApiPublicPushSendRoute
+  '/api/public/push/target': typeof ApiPublicPushTargetRoute
   '/api/public/push/vapid-key': typeof ApiPublicPushVapidKeyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin-footer'
+    | '/admin-logins'
+    | '/admin-rooms'
     | '/card-admin'
     | '/community'
     | '/emplois'
@@ -252,7 +309,9 @@ export interface FileRouteTypes {
     | '/student'
     | '/verify-card'
     | '/api/student'
+    | '/api/student-photo'
     | '/api/web-proxy'
+    | '/api/public/footer'
     | '/api/public/schedules'
     | '/api/public/cloudinary/config'
     | '/api/public/cloudinary/destroy'
@@ -262,10 +321,14 @@ export interface FileRouteTypes {
     | '/api/public/push/mention'
     | '/api/public/push/relay'
     | '/api/public/push/send'
+    | '/api/public/push/target'
     | '/api/public/push/vapid-key'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin-footer'
+    | '/admin-logins'
+    | '/admin-rooms'
     | '/card-admin'
     | '/community'
     | '/emplois'
@@ -278,7 +341,9 @@ export interface FileRouteTypes {
     | '/student'
     | '/verify-card'
     | '/api/student'
+    | '/api/student-photo'
     | '/api/web-proxy'
+    | '/api/public/footer'
     | '/api/public/schedules'
     | '/api/public/cloudinary/config'
     | '/api/public/cloudinary/destroy'
@@ -288,10 +353,14 @@ export interface FileRouteTypes {
     | '/api/public/push/mention'
     | '/api/public/push/relay'
     | '/api/public/push/send'
+    | '/api/public/push/target'
     | '/api/public/push/vapid-key'
   id:
     | '__root__'
     | '/'
+    | '/admin-footer'
+    | '/admin-logins'
+    | '/admin-rooms'
     | '/card-admin'
     | '/community'
     | '/emplois'
@@ -304,7 +373,9 @@ export interface FileRouteTypes {
     | '/student'
     | '/verify-card'
     | '/api/student'
+    | '/api/student-photo'
     | '/api/web-proxy'
+    | '/api/public/footer'
     | '/api/public/schedules'
     | '/api/public/cloudinary/config'
     | '/api/public/cloudinary/destroy'
@@ -314,11 +385,15 @@ export interface FileRouteTypes {
     | '/api/public/push/mention'
     | '/api/public/push/relay'
     | '/api/public/push/send'
+    | '/api/public/push/target'
     | '/api/public/push/vapid-key'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminFooterRoute: typeof AdminFooterRoute
+  AdminLoginsRoute: typeof AdminLoginsRoute
+  AdminRoomsRoute: typeof AdminRoomsRoute
   CardAdminRoute: typeof CardAdminRoute
   CommunityRoute: typeof CommunityRoute
   EmploisRoute: typeof EmploisRoute
@@ -331,7 +406,9 @@ export interface RootRouteChildren {
   StudentRoute: typeof StudentRoute
   VerifyCardRoute: typeof VerifyCardRoute
   ApiStudentRoute: typeof ApiStudentRoute
+  ApiStudentPhotoRoute: typeof ApiStudentPhotoRoute
   ApiWebProxyRoute: typeof ApiWebProxyRoute
+  ApiPublicFooterRoute: typeof ApiPublicFooterRoute
   ApiPublicSchedulesRoute: typeof ApiPublicSchedulesRoute
   ApiPublicCloudinaryConfigRoute: typeof ApiPublicCloudinaryConfigRoute
   ApiPublicCloudinaryDestroyRoute: typeof ApiPublicCloudinaryDestroyRoute
@@ -341,6 +418,7 @@ export interface RootRouteChildren {
   ApiPublicPushMentionRoute: typeof ApiPublicPushMentionRoute
   ApiPublicPushRelayRoute: typeof ApiPublicPushRelayRoute
   ApiPublicPushSendRoute: typeof ApiPublicPushSendRoute
+  ApiPublicPushTargetRoute: typeof ApiPublicPushTargetRoute
   ApiPublicPushVapidKeyRoute: typeof ApiPublicPushVapidKeyRoute
 }
 
@@ -351,6 +429,27 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-footer': {
+      id: '/admin-footer'
+      path: '/admin-footer'
+      fullPath: '/admin-footer'
+      preLoaderRoute: typeof AdminFooterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-logins': {
+      id: '/admin-logins'
+      path: '/admin-logins'
+      fullPath: '/admin-logins'
+      preLoaderRoute: typeof AdminLoginsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-rooms': {
+      id: '/admin-rooms'
+      path: '/admin-rooms'
+      fullPath: '/admin-rooms'
+      preLoaderRoute: typeof AdminRoomsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/card-admin': {
@@ -437,11 +536,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStudentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/student-photo': {
+      id: '/api/student-photo'
+      path: '/api/student-photo'
+      fullPath: '/api/student-photo'
+      preLoaderRoute: typeof ApiStudentPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/web-proxy': {
       id: '/api/web-proxy'
       path: '/api/web-proxy'
       fullPath: '/api/web-proxy'
       preLoaderRoute: typeof ApiWebProxyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/footer': {
+      id: '/api/public/footer'
+      path: '/api/public/footer'
+      fullPath: '/api/public/footer'
+      preLoaderRoute: typeof ApiPublicFooterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/schedules': {
@@ -507,6 +620,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPushSendRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/push/target': {
+      id: '/api/public/push/target'
+      path: '/api/public/push/target'
+      fullPath: '/api/public/push/target'
+      preLoaderRoute: typeof ApiPublicPushTargetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push/vapid-key': {
       id: '/api/public/push/vapid-key'
       path: '/api/public/push/vapid-key'
@@ -519,6 +639,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminFooterRoute: AdminFooterRoute,
+  AdminLoginsRoute: AdminLoginsRoute,
+  AdminRoomsRoute: AdminRoomsRoute,
   CardAdminRoute: CardAdminRoute,
   CommunityRoute: CommunityRoute,
   EmploisRoute: EmploisRoute,
@@ -531,7 +654,9 @@ const rootRouteChildren: RootRouteChildren = {
   StudentRoute: StudentRoute,
   VerifyCardRoute: VerifyCardRoute,
   ApiStudentRoute: ApiStudentRoute,
+  ApiStudentPhotoRoute: ApiStudentPhotoRoute,
   ApiWebProxyRoute: ApiWebProxyRoute,
+  ApiPublicFooterRoute: ApiPublicFooterRoute,
   ApiPublicSchedulesRoute: ApiPublicSchedulesRoute,
   ApiPublicCloudinaryConfigRoute: ApiPublicCloudinaryConfigRoute,
   ApiPublicCloudinaryDestroyRoute: ApiPublicCloudinaryDestroyRoute,
@@ -541,6 +666,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPushMentionRoute: ApiPublicPushMentionRoute,
   ApiPublicPushRelayRoute: ApiPublicPushRelayRoute,
   ApiPublicPushSendRoute: ApiPublicPushSendRoute,
+  ApiPublicPushTargetRoute: ApiPublicPushTargetRoute,
   ApiPublicPushVapidKeyRoute: ApiPublicPushVapidKeyRoute,
 }
 export const routeTree = rootRouteImport
