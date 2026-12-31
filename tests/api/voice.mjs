@@ -1,4 +1,6 @@
 import { createECDH, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
 import assert from "node:assert/strict";
 import app from "../../.vercel/output/functions/__server.func/index.mjs";
 const original = globalThis.fetch;
@@ -8,8 +10,14 @@ let targets = [],
 const session = "22222222-1234-4234-a234-123456789abc",
   token = "v".repeat(42);
 let log = [],
-  error;
+  error,
+  bridge,
+  signed;
 globalThis.fetch = async (url, opts) => {
+  if (new URL(url).pathname === "/functions/v1/voice-delivery") {
+    signed = new Request(url, opts);
+    return bridge(signed.clone());
+  }
   if (!new URL(url).pathname.startsWith("/rest/v1/rpc/")) {
     outbound.push(String(url));
     return new Response(null, { status: 201 });
@@ -111,6 +119,46 @@ try {
   assert.equal((await post({ action: "badge", token, session, ids: [true] })).status, 400);
   assert.equal((await post({ action: "badge", token, session, ids: ["2"] })).status, 200);
   assert.equal(log.at(-1)[1].p_message, '["2"]');
+  // Run the actual Supabase handler with ephemeral signing keys and local-only service credentials.
+  const source = readFileSync(
+    new URL("../../supabase/functions/voice-delivery/index.ts", import.meta.url),
+    "utf8",
+  ).replace(
+    /const publicKey =\s*"[^"]+";/,
+    "const publicKey = " + JSON.stringify(process.env.VAPID_PUBLIC_KEY) + ";",
+  );
+  const edge = ts.transpile(source, {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+  });
+  const deno = {
+    serve(fn) {
+      bridge = fn;
+    },
+    env: {
+      get(name) {
+        return name === "SUPABASE_URL" ? "https://local.invalid" : "edge-test-key";
+      },
+    },
+  };
+  new Function("Deno", edge)(deno);
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  targets = [sub];
+  log = [];
+  const viaBridge = await (await post(reply, true)).json();
+  assert.equal(viaBridge.delivered, true);
+  assert.equal("receipt" in viaBridge, false);
+  assert.deepEqual(log.at(-1), ["voice_delivery", { p_receipt: session }, "Bearer edge-test-key"]);
+  assert.equal((await (await post(probe)).json()).accepted, 1);
+  assert.equal(log.at(-1)[0], "voice_test_delivery");
+  assert.deepEqual(outbound, [device, device, device, device]);
+  const unsigned = new Request(signed.url, { method: "POST", body: await signed.clone().text() });
+  assert.equal((await bridge(unsigned)).status, 403);
+  assert.equal(
+    (await bridge(new Request(signed.url, { method: "POST", headers: signed.headers, body: "{}" })))
+      .status,
+    403,
+  );
   console.log("Student voice API passed");
 } finally {
   globalThis.fetch = original;
