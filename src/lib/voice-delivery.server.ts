@@ -14,6 +14,7 @@ export async function signedVoiceDelivery(
   test: boolean,
   publicKey: string,
   privateKey: string,
+  moderators = false,
 ) {
   const point = Uint8Array.from(atob(publicKey.replaceAll("-", "+").replaceAll("_", "/")), (c) =>
     c.charCodeAt(0),
@@ -37,6 +38,7 @@ export async function signedVoiceDelivery(
     at: Date.now(),
     receipt,
     test,
+    moderators,
   });
   const signature = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },

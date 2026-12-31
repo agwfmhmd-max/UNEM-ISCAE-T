@@ -10,6 +10,7 @@ let targets = [],
 const session = "22222222-1234-4234-a234-123456789abc",
   token = "v".repeat(42);
 let log = [],
+  alertReceipt,
   error,
   bridge,
   signed;
@@ -25,7 +26,8 @@ globalThis.fetch = async (url, opts) => {
   const name = new URL(url).pathname.split("/").at(-1);
   log.push([name, JSON.parse(opts.body), opts.headers.Authorization]);
   if (error) return Response.json(error, { status: 400 });
-  if (name === "student_voice") return Response.json({ id: "41" });
+  if (name === "student_voice") return Response.json({ id: "41", moderator_receipt: alertReceipt });
+  if (name === "voice_moderator_delivery") return Response.json(targets);
   if (name === "review_voice")
     return Response.json({ receipt: session, answered_at: "2026-12-31T19:31:10Z" });
   if (name === "voice_test_delivery") return Response.json(targets);
@@ -152,6 +154,38 @@ try {
   assert.equal((await (await post(probe)).json()).accepted, 1);
   assert.equal(log.at(-1)[0], "voice_test_delivery");
   assert.deepEqual(outbound, [device, device, device, device]);
+  alertReceipt = session;
+  const otherDevice = "https://fcm.googleapis.com/fcm/send/moderator-2";
+  targets = [sub, { ...sub, endpoint: otherDevice }];
+  outbound = [];
+  assert.deepEqual(
+    await (await post({ ...create, endpoint: "https://example.invalid/ignored" })).json(),
+    { id: "41" },
+  );
+  assert.deepEqual(log.at(-1), [
+    "voice_moderator_delivery",
+    { p_receipt: session },
+    "Bearer edge-test-key",
+  ]);
+  assert.deepEqual(outbound.sort(), [device, otherDevice].sort());
+  alertReceipt = undefined;
+  assert.deepEqual(await (await post({ ...create, moderator_receipt: session })).json(), {
+    id: "41",
+  });
+  assert.equal(outbound.length, 2);
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "server-fixture";
+  alertReceipt = session;
+  assert.deepEqual(await (await post(create)).json(), { id: "41" });
+  assert.deepEqual(log.at(-1), [
+    "voice_moderator_delivery",
+    { p_receipt: session },
+    "Bearer server-fixture",
+  ]);
+  assert.equal(outbound.length, 4);
+  alertReceipt = undefined;
+  assert.equal((await post({ action: "ack_moderation", session, token })).status, 400);
+  assert.equal((await post({ action: "ack_moderation", session, token, id: "41" })).status, 200);
+  assert.equal(log.at(-1)[1].p_action, "ack_moderation");
   const unsigned = new Request(signed.url, { method: "POST", body: await signed.clone().text() });
   assert.equal((await bridge(unsigned)).status, 403);
   assert.equal(

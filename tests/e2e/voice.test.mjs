@@ -25,6 +25,7 @@ export default async function run() {
     authorized = false,
     main = false,
     hidden = false,
+    moderation = null,
     staffReads = 0;
   const shell = read("src/lib/admin-page.server.ts")
     .match(/<!doctype html>[\s\S]*?<\/html>/)[0]
@@ -100,8 +101,13 @@ export default async function run() {
         return json({ id: "5" });
       }
       if (a.action === "list") return json(inbox);
+      if (a.action === "ack_moderation" && a.id === moderation?.latest) {
+        moderation = null;
+        return json({ ok: true });
+      }
       if (a.action === "read") inbox[0].seen_at = "2026-12-31T19:48:00Z";
       return json({
+        moderation,
         visible: inbox.map((m) => m.id),
         unread: inbox.filter((row) => row.answer && !row.seen_at).length,
       });
@@ -232,6 +238,18 @@ export default async function run() {
     await p.evaluate(() => window.dispatchEvent(new Event("focus")));
     await p.waitForSelector(".sv-message", { state: "detached" });
     eq("تحديث صندوق مفتوح بعد الحذف لدى الجميع", await p.locator(".sv-message").count(), 0);
+    moderation = { count: 2, at: "2026-12-31T22:30:00Z", latest: "54" };
+    await go("/#voice-alerts");
+    await p.waitForSelector("#student-voice .sv-moderation:visible");
+    check(
+      "إشعار المشرف يفتح عدد الرسائل بلا محتوى خاص",
+      (await p.innerText(".sv-moderation")).includes("2") &&
+        !(await p.innerText(".sv-moderation")).includes(content) &&
+        !(await p.locator(".sv-moderation a").count()),
+    );
+    await p.click(".sv-moderation button");
+    await p.waitForSelector(".sv-moderation", { state: "hidden" });
+    eq("إقرار تنبيه المشرف منفصل عن قراءة الرد", moderation, null);
     hidden = true;
     await go("/student?hidden#feedback");
     await p.waitForFunction(

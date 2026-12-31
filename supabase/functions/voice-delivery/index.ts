@@ -27,12 +27,14 @@ Deno.serve(async (req: Request) => {
       new TextEncoder().encode(body),
     );
     if (!valid) return deny();
-    const { aud, at, receipt, test } = JSON.parse(body);
+    const { aud, at, receipt, test, moderators = false } = JSON.parse(body);
     if (
       aud !== "UNEM-ISCAE-T/voice-delivery/v1" ||
       !Number.isSafeInteger(at) ||
       Math.abs(Date.now() - at) > 30000 ||
       typeof test !== "boolean" ||
+      typeof moderators !== "boolean" ||
+      (test && moderators) ||
       typeof receipt !== "string" ||
       !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(receipt)
     )
@@ -42,7 +44,11 @@ Deno.serve(async (req: Request) => {
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const url = Deno.env.get("SUPABASE_URL");
     if (!key || !url) throw Error();
-    const routine = test ? "voice_test_delivery" : "voice_delivery";
+    const routine = moderators
+      ? "voice_moderator_delivery"
+      : test
+        ? "voice_test_delivery"
+        : "voice_delivery";
     const result = await fetch(url + "/rest/v1/rpc/" + routine, {
       method: "POST",
       redirect: "error",

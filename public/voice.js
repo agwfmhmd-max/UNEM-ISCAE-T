@@ -10,6 +10,7 @@
     timer,
     busy = false,
     unread = 0,
+    moderation = null,
     loading = false;
   const current = () =>
     active &&
@@ -23,7 +24,7 @@
   if (!current() || !host) return;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = "/voice.css?v=2027-2";
+  css.href = "/voice.css?v=2027-3";
   document.head.append(css);
   const link = document.createElement("button");
   link.hidden = true;
@@ -39,7 +40,7 @@
   function paint() {
     link.querySelector("span").textContent = french() ? "Voix étudiante" : "صوت الطالب";
     const badge = link.querySelector("strong");
-    badge.hidden = !unread;
+    badge.hidden = !unread && !moderation;
     badge.textContent = unread
       ? (french()
           ? unread === 1
@@ -49,6 +50,10 @@
             ? "رد جديد · "
             : "ردود جديدة · ") + unread
       : "";
+    if (moderation) {
+      badge.textContent +=
+        (unread ? " · " : "") + (french() ? "Alertes · " : "تنبيهات الإشراف · ") + moderation.count;
+    }
   }
   const lang = new MutationObserver(paint);
   lang.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
@@ -71,11 +76,11 @@
   window.addEventListener("unem:student", (e) => {
     if (e.detail?.reg !== owner.reg || !current()) clear();
   });
-  async function dismissReply() {
+  async function dismissReply(tag = "student-voice") {
     try {
       const worker = await navigator.serviceWorker?.getRegistration();
-      const replies = await worker?.getNotifications({ tag: "student-voice" });
-      for (const notice of replies || []) if (notice.tag === "student-voice") notice.close();
+      const replies = await worker?.getNotifications({ tag });
+      for (const notice of replies || []) if (notice.tag === tag) notice.close();
     } catch {}
   }
   async function request(action, args = {}) {
@@ -90,7 +95,10 @@
       body: JSON.stringify({ ...args, action, token, session }),
       signal: AbortSignal.timeout(18000),
     });
-    if (res.status === 403 && current()) dismissReply();
+    if (res.status === 403 && current()) {
+      dismissReply();
+      dismissReply("student-voice-moderation");
+    }
     if (!current() || res.status === 403) {
       clear();
       throw Error("session");
@@ -120,6 +128,14 @@
       if (current() && Number.isInteger(v?.unread)) {
         const changed = v.unread > unread;
         if (!v.unread && (unread || link.hidden)) dismissReply();
+        const previous = moderation;
+        moderation = v.moderation?.count > 0 ? v.moderation : null;
+        if (!moderation && (previous || link.hidden)) dismissReply("student-voice-moderation");
+        if (
+          dialog?.open &&
+          (previous?.latest !== moderation?.latest || previous?.count !== moderation?.count)
+        )
+          dialog.dispatchEvent(new CustomEvent("voice:moderation", { detail: moderation }));
         link.hidden = false;
         unread = v.unread;
         paint();
@@ -138,16 +154,16 @@
     if (dialog?.isConnected) return;
     loading = true;
     try {
-      const { show } = await import("/voice-dialog.js?v=2027-2");
+      const { show } = await import("/voice-dialog.js?v=2027-3");
       if (!current()) return;
-      dialog = show({ request, refresh, unread, fr: french() });
+      dialog = show({ request, refresh, unread, moderation, fr: french() });
       refresh();
       dialog.addEventListener(
         "close",
         () => {
           dialog?.remove();
           dialog = null;
-          if (location.hash === "#feedback")
+          if (["#feedback", "#voice-alerts"].includes(location.hash))
             history.replaceState(null, "", location.pathname + location.search);
           if (current()) refresh();
         },
@@ -163,7 +179,7 @@
   link.onclick = open;
   paint();
   window.addEventListener("hashchange", () => {
-    if (location.hash === "#feedback") open();
+    if (["#feedback", "#voice-alerts"].includes(location.hash)) open();
   });
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("focus", () => {
@@ -173,5 +189,5 @@
     if (e.data?.type === "student-voice") refresh();
   });
   await refresh();
-  if (location.hash === "#feedback") open();
+  if (["#feedback", "#voice-alerts"].includes(location.hash)) open();
 })().catch(() => {});
