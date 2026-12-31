@@ -23,9 +23,10 @@
   if (!current() || !host) return;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = "/voice.css?v=2027-1";
+  css.href = "/voice.css?v=2027-2";
   document.head.append(css);
   const link = document.createElement("button");
+  link.hidden = true;
   link.id = "voice-open";
   link.type = "button";
   link.setAttribute("aria-haspopup", "dialog");
@@ -70,6 +71,13 @@
   window.addEventListener("unem:student", (e) => {
     if (e.detail?.reg !== owner.reg || !current()) clear();
   });
+  async function dismissReply() {
+    try {
+      const worker = await navigator.serviceWorker?.getRegistration();
+      const replies = await worker?.getNotifications({ tag: "student-voice" });
+      for (const notice of replies || []) if (notice.tag === "student-voice") notice.close();
+    } catch {}
+  }
   async function request(action, args = {}) {
     if (!current()) {
       clear();
@@ -82,6 +90,7 @@
       body: JSON.stringify({ ...args, action, token, session }),
       signal: AbortSignal.timeout(18000),
     });
+    if (res.status === 403 && current()) dismissReply();
     if (!current() || res.status === 403) {
       clear();
       throw Error("session");
@@ -95,27 +104,44 @@
     if (busy || !current() || document.hidden) return;
     busy = true;
     try {
-      const v = await request("badge");
+      const cards = [...(dialog?.querySelectorAll("[data-voice-id]") || [])];
+      const batch = cards.splice(0, 200);
+      const check = async (group) => {
+        const ids = group.map((card) => card.dataset.voiceId);
+        const value = await request("badge", ids.length ? { ids } : {});
+        if (Array.isArray(value?.visible)) {
+          for (const card of group)
+            if (!value.visible.includes(card.dataset.voiceId)) card.remove();
+        }
+        return value;
+      };
+      const v = await check(batch);
+      while (cards.length && dialog?.open && current()) await check(cards.splice(0, 200));
       if (current() && Number.isInteger(v?.unread)) {
         const changed = v.unread > unread;
+        if (!v.unread && (unread || link.hidden)) dismissReply();
+        link.hidden = false;
         unread = v.unread;
         paint();
+        if (!unread && dialog?.open) dialog.dispatchEvent(new CustomEvent("voice:empty"));
         if (changed && unread && dialog?.open) dialog.dispatchEvent(new CustomEvent("voice:new"));
       }
     } catch {
     } finally {
       busy = false;
-      if (current() && !document.hidden) timer = setTimeout(refresh, 50000 + Math.random() * 20000);
+      if (current() && !document.hidden)
+        timer = setTimeout(refresh, dialog?.open ? 12000 : 50000 + Math.random() * 20000);
     }
   }
   async function open() {
-    if (!current() || loading) return;
+    if (!current() || loading || link.hidden) return;
     if (dialog?.isConnected) return;
     loading = true;
     try {
-      const { show } = await import("/voice-dialog.js?v=2027-1");
+      const { show } = await import("/voice-dialog.js?v=2027-2");
       if (!current()) return;
       dialog = show({ request, refresh, unread, fr: french() });
+      refresh();
       dialog.addEventListener(
         "close",
         () => {
@@ -140,6 +166,12 @@
     if (location.hash === "#feedback") open();
   });
   document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("focus", () => {
+    if (dialog?.open) refresh();
+  });
+  navigator.serviceWorker?.addEventListener("message", (e) => {
+    if (e.data?.type === "student-voice") refresh();
+  });
   await refresh();
   if (location.hash === "#feedback") open();
 })().catch(() => {});
