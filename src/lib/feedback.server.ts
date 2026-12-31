@@ -1,3 +1,4 @@
+import { signedVoiceDelivery } from "./voice-delivery.server";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./unem-config";
 import { readVapidEnv, sendPushNotification, type StoredPushSubscription } from "./unem-push";
 import { isFcmConfigured, sendFcmNotification } from "./unem-fcm";
@@ -30,14 +31,19 @@ async function notify(receipt: string, test = false) {
   const key = process.env["SUPABASE_SERVICE_ROLE_KEY"],
     vapid = readVapidEnv(),
     android = isFcmConfigured();
-  if (!key || (!vapid && !android) || !uuid.test(receipt)) return null;
-  const res = await rpc(
-    test ? "voice_test_delivery" : "voice_delivery",
-    { p_receipt: receipt },
-    key,
-    key,
-  );
-  if (!res.ok) return null;
+  if ((!vapid && !android) || !uuid.test(receipt)) return null;
+  let res = key
+    ? await rpc(test ? "voice_test_delivery" : "voice_delivery", { p_receipt: receipt }, key, key)
+    : null;
+  if (vapid && (!res || res.status === 401 || res.status === 403)) {
+    res = await signedVoiceDelivery(
+      receipt,
+      test,
+      String(vapid.publicKey),
+      String(vapid.privateKey),
+    );
+  }
+  if (!res?.ok) return null;
   const targets: (StoredPushSubscription | { token: string })[] = await res.json();
   const payload = {
     title: "UNEM ISCAE · صوت الطالب",
@@ -175,7 +181,7 @@ export async function handleFeedback(request: Request) {
         .then((result) => !!result?.accepted)
         .catch(() => false),
       new Promise<boolean>((resolve) => {
-        timer = setTimeout(() => resolve(false), 5000);
+        timer = setTimeout(() => resolve(false), 10500);
       }),
     ]).finally(() => clearTimeout(timer));
     return reply({ ok: true, delivered, answered_at: data.answered_at });
