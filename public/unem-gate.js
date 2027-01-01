@@ -484,6 +484,8 @@
       ["GRH", "GRH"],
       ["SAE", "SAE"],
       ["IG", "IG"],
+      ["RT", "RT"],
+      ["DI", "DI"],
       ["MASTER_FC", "Master FC"],
       ["MASTER_IG", "Master IG"],
     ];
