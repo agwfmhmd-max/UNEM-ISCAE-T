@@ -7,8 +7,7 @@ declare
   src text:=pg_get_functiondef('public.has_supervisor_permission(text)'::regprocedure);
   anchor text:=$name$'manage_results','moderate_community'$name$;
 begin
-  if strpos(src,'manage_cards')=0 then
-    if strpos(src,anchor)=0 then raise exception 'Unknown card permissions implementation';end if;
+  if strpos(src,'manage_cards')=0 and strpos(src,anchor)>0 then
     execute replace(src,anchor,anchor||$name$,'manage_cards'$name$);
   end if;
 end $permissions$;

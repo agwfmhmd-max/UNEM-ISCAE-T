@@ -320,6 +320,7 @@ export default async function run() {
     await page.click("#retry");
     await page.waitForSelector(".grade");
     await go("/");
+    await page.waitForSelector("#student-link");
     s.check("يظل الإعداد القديم مخفيًا للطالب الموثق",!(await page.evaluate(()=>window.UNEM_GATE.membershipReady)));
     policy = null;
     await go("/membership");
