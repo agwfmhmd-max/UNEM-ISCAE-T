@@ -23,6 +23,7 @@ if [ -f tests/db/checks.sql ]; then psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/d
 if [ -f tests/db/security.sql ]; then psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/security.sql; fi
 psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/membership-opt-in.sql
 psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/membership-directory.sql
+psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/member-card-access.sql
 if [ -f tests/db/membership-requests.sql ]; then psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/membership-requests.sql; fi
 if [ -f tests/db/roster-replacement.sql ]; then psql "$SCR" -q -v ON_ERROR_STOP=1 -f tests/db/roster-replacement.sql; fi
 # إعادة تشغيل ملف «الافتراضي مخفي» بعد أن اختار المشرف «ظاهر» يجب ألا تُعيد الإخفاء (إعادة الضبط تُنفَّذ مرة واحدة فقط)
