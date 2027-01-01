@@ -2,7 +2,7 @@
 begin;
 do $$
 declare
-  before_rows jsonb; before_accounts jsonb;
+  before_rows jsonb; before_accounts jsonb; initial_l1 int;
   v_admin uuid := '00000000-0000-0000-0000-0000000000b1';
   v_a uuid; v_b uuid; v_upload uuid; v_result jsonb; v_year int := public.community_academic_year();
   v_account_b uuid; v_device text := repeat('r',64); v_scopes int; v_expected int;
@@ -25,7 +25,9 @@ begin
   values('I90002',public.student_norm_reg('I90002'),'Student B',public.student_norm_name('Student B'),'BA','L3','approved','roster') returning id into v_account_b;
   insert into public.student_devices(token_hash,account) values(v_device,v_account_b);
 
-  select jsonb_agg(to_jsonb(r) order by r.id) into before_rows from public.student_roster r where id in (v_a,v_b);
+  -- Other suites can leave valid registrations in the same class. Preserve them too.
+  select count(*) into initial_l1 from public.student_roster where spec='BA' and level='L1' and promo is null;
+  select jsonb_agg(to_jsonb(r) order by r.id) into before_rows from public.student_roster r;
   select jsonb_agg(to_jsonb(ac) order by ac.id) into before_accounts from public.student_accounts ac where reg_no_norm in ('i90001','i90002');
 
   v_result := public.student_roster_replace_admin('begin',jsonb_build_object('spec','BA','level','L1','expected_rows',3));
@@ -40,7 +42,7 @@ begin
   if (v_result->>'duplicates_ignored')::int <> 1 then raise exception 'FAIL: duplicate registration was not deduplicated: %',v_result; end if;
   assert v_result @> '{"replaced_students":0,"added_students":1,"new_numbers":1,"existing_students":1,"dual_students":1}';
   assert v_result=public.student_roster_replace_admin('finish',jsonb_build_object('upload_id',v_upload));
-  assert before_rows=(select jsonb_agg(to_jsonb(r) order by r.id) from public.student_roster r where id in (v_a,v_b));
+  assert before_rows=(select jsonb_agg(to_jsonb(r) order by r.id) from public.student_roster r where reg_no_norm<>'i90003');
   assert before_accounts=(select jsonb_agg(to_jsonb(ac) order by ac.id) from public.student_accounts ac where reg_no_norm in ('i90001','i90002'));
   assert exists(select from public.student_accounts where reg_no_norm='i90001' and status='approved' and spec='BA' and level='L1');
   if not exists(select 1 from public.student_roster where reg_no_norm=public.student_norm_reg('I90002') and spec='BA' and level='L3') then raise exception 'FAIL: the highest level is not the canonical roster level'; end if;
@@ -49,7 +51,7 @@ begin
   if v_scopes <> 2 then raise exception 'FAIL: the student cannot access both level rooms (got %) ',v_scopes; end if;
   if (select count(*) from public.student_roster where reg_no_norm in (public.student_norm_reg('I90002'),public.student_norm_reg('I90003'))) <> 2 then raise exception 'FAIL: canonical roster count is not unique'; end if;
   if not exists(select 1 from public.student_devices where token_hash=v_device and account=v_account_b) then raise exception 'FAIL: device record was deleted'; end if;
-  if (select count(*) from public.student_roster where spec='BA' and level='L1' and promo is null) <> 2 then raise exception 'FAIL: partial upload must keep old and new roster students'; end if;
+  if (select count(*) from public.student_roster where spec='BA' and level='L1' and promo is null) <> initial_l1+1 then raise exception 'FAIL: partial upload must keep old and new roster students'; end if;
   -- A new batch containing the same numbers must be a no-op even with changed casing.
   select jsonb_agg(to_jsonb(r) order by r.id) into before_rows from public.student_roster r;
   v_upload := (public.student_roster_replace_admin('begin','{"spec":"BA","level":"L1","expected_rows":3}')->>'upload_id')::uuid;
@@ -96,7 +98,7 @@ begin
   perform public.student_roster_replace_admin('chunk',jsonb_build_object('upload_id',v_upload,'offset',0,'rows',jsonb_build_array(jsonb_build_object('n','Only One','r','I90004'))));
   v_result := public.student_roster_replace_admin('finish',jsonb_build_object('upload_id',v_upload));
   if v_result->>'error' <> 'incomplete_upload' then raise exception 'FAIL: incomplete upload unexpectedly accepted: %',v_result; end if;
-  if (select count(*) from public.student_roster where spec='BA' and level='L1' and promo is null) <> 2 then raise exception 'FAIL: incomplete upload changed the current list'; end if;
+  if (select count(*) from public.student_roster where spec='BA' and level='L1' and promo is null) <> initial_l1+1 then raise exception 'FAIL: incomplete upload changed the current list'; end if;
   -- A second graduate file must preserve the old cohort and active students.
   insert into public.student_roster(spec,level,promo,academic_year,full_name,name_norm,reg_no,reg_no_norm)
     values ('BA','L3',1,v_year,'First Graduate',public.student_norm_name('First Graduate'),'I90008','i90008');
@@ -105,7 +107,7 @@ begin
     'rows','[{"n":"Old Student A","r":"I90001"},{"n":"More Graduates","r":"I90006"}]'::jsonb));
   v_result:=public.student_roster_replace_admin('finish',jsonb_build_object('upload_id',v_upload));
   assert v_result @> '{"added_students":1,"protected_students":1,"new_numbers":1}';
-  assert (select count(*)=2 from public.student_roster where spec='BA' and promo=1);
+  assert (select count(*)=2 from public.student_roster where spec='BA' and promo=1 and reg_no_norm in ('i90006','i90008'));
   assert exists(select from public.student_roster where id=v_a and promo is null and level='L1');
 
   -- A new level changes the primary scope in place without reassigning the student ID.
