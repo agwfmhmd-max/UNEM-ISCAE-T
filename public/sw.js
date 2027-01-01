@@ -1,6 +1,6 @@
 // UNEM ISCAE Service Worker
 // ملاحظة: التطبيق يقرأ رقم الإصدار من CACHE_NAME لعرض رسالة التحديث المناسبة.
-const CACHE_NAME = "unem-iscae-v57";
+const CACHE_NAME = "unem-iscae-v58";
 const PRECACHE = ["/", "/login", "/unem-gate.js?v=52", "/unem-study.js?v=53", "/student.css?v=54", "/login-support.js?v=2027", "/manifest.json", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {
