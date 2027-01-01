@@ -3,6 +3,7 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(reg => {
+            if (!reg) return; // Registration can be unavailable in restricted browsing contexts.
             console.log('SW Registered');
             
             // A focus change often fires both events. Share one update check per
